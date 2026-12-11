@@ -399,7 +399,7 @@ service cloud.firestore {
              ('email_verified' in request.auth.token) &&
              request.auth.token.email_verified == true &&
              ('email' in request.auth.token) &&
-             request.auth.token.email == 'mrcoke310@gmail.com';
+             request.auth.token.email == 'maazwali35@gmail.com';
     }
 
     function isAdmin() {
@@ -1706,7 +1706,7 @@ import java.util.Date
 import java.util.Locale
 
 private const val TAG = "SamajhFirestoreRepo"
-private const val BOOTSTRAPPED_ADMIN_EMAIL = "mrcoke310@gmail.com"
+private const val BOOTSTRAPPED_ADMIN_EMAIL = "maazwali35@gmail.com"
 
 data class QuotaCheckResult(
     val allowed: Boolean,
@@ -6200,7 +6200,7 @@ private fun AdminConfigTab(
                             Text("Admin Access Control", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         }
                         Text(
-                            "Master account (mrcoke310@gmail.com) is permanently verified. Grant or revoke delegated admin access by Firebase User UID below.",
+                            "Master account (maazwali35@gmail.com) is permanently verified. Grant or revoke delegated admin access by Firebase User UID below.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

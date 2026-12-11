@@ -51,7 +51,7 @@ import java.util.Date
 import java.util.Locale
 
 private const val TAG = "SamajhFirestoreRepo"
-private const val BOOTSTRAPPED_ADMIN_EMAIL = "mrcoke310@gmail.com"
+private const val BOOTSTRAPPED_ADMIN_EMAIL = "maazwali35@gmail.com"
 
 data class QuotaCheckResult(
     val allowed: Boolean,

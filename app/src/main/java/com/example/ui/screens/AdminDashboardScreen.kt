@@ -1260,7 +1260,7 @@ private fun AdminConfigTab(
                             Text("Admin Access Control", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         }
                         Text(
-                            "Master account (mrcoke310@gmail.com) is permanently verified. Grant or revoke delegated admin access by Firebase User UID below.",
+                            "Master account (maazwali35@gmail.com) is permanently verified. Grant or revoke delegated admin access by Firebase User UID below.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
