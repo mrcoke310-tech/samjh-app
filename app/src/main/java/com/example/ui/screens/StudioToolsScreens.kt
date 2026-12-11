@@ -84,6 +84,8 @@ import com.example.ui.components.AiOutputCard
 import com.example.ui.components.DashboardModuleCard
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.ErrorBannerCard
+import com.example.ui.components.Futuristic3DTiltCard
+import com.example.ui.components.Hologram3DHeaderBanner
 import com.example.ui.components.Live3DNeuralOrb
 import com.example.ui.components.LiveCyberHorizonBackground
 import com.example.ui.components.LoadingThinkingCard
@@ -99,7 +101,7 @@ import java.util.Locale
 fun StudioHubScreen(onNavigate: (String) -> Unit) {
     val strings = LocalAppStrings.current
     val items = listOf(
-        DashboardTile("Futuristic AI Lab", "6 Pro Engines • Decision, Workflow, Wealth & Risk", Icons.Rounded.Bolt, Color(0xFF7C3AED), "hub_futuristic", AppRoutes.FUTURISTIC_LAB),
+        DashboardTile("Pro AI Lab", "6 Smart Tools • Decisions, Tasks, Pitch, Contracts, Budget & Ideas", Icons.Rounded.Bolt, Color(0xFF7C3AED), "hub_futuristic", AppRoutes.FUTURISTIC_LAB),
         DashboardTile(strings.featQuizArena, strings.featQuizArenaSub, Icons.Rounded.Quiz, CyanAccent, "hub_quiz", AppRoutes.QUIZ_ARENA),
         DashboardTile(strings.featCodeCopilot, strings.featCodeCopilotSub, Icons.Rounded.Code, ElectricBlue, "hub_code", AppRoutes.CODE_COPILOT),
         DashboardTile(strings.featDocAnalyzer, strings.featDocAnalyzerSub, Icons.Rounded.Description, ElectricBlue, "hub_doc", AppRoutes.DOCUMENT_ANALYZER),
@@ -126,32 +128,33 @@ fun StudioHubScreen(onNavigate: (String) -> Unit) {
                     .widthIn(max = 1120.dp)
                     .align(Alignment.TopCenter),
                 contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 item {
-                    Text(
-                        text = strings.navTools,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "Nexora AI Studio: Quiz Arena, Code Copilot, Docs, PDF, Vision, Writing, Translator & Voice",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    Hologram3DHeaderBanner(
+                        badge = "NEXORA 2090 • STUDIO",
+                        title = "All AI Tools in One Place",
+                        subtitle = "Pick any card below — every tool is guided step by step and super easy to use.",
+                        accentColor = CyanAccent,
+                        steps = listOf("Tap a tool", "Enter text or file", "Get instant AI result"),
+                        orbSize = 68.dp
                     )
                 }
-                items(items.chunked(columns)) { rowItems ->
+                val rows = items.chunked(columns)
+                items(rows.size) { rowIdx ->
+                    val rowItems = rows[rowIdx]
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        rowItems.forEach { tile ->
+                        rowItems.forEachIndexed { colIdx, tile ->
                             DashboardModuleCard(
                                 title = tile.title,
                                 subtitle = tile.subtitle,
                                 icon = tile.icon,
                                 accentColor = tile.color,
                                 tag = tile.tag,
+                                phaseSeed = (rowIdx * columns + colIdx) * 0.7f,
                                 onClick = { onNavigate(tile.route) },
                                 modifier = Modifier.weight(1f)
                             )
@@ -227,100 +230,108 @@ fun WritingStudioScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 item {
-                    Text("Template", style = MaterialTheme.typography.titleSmall)
-                    Spacer(Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        templates.forEach { tmpl ->
-                            FilterChip(
-                                selected = selectedTemplate == tmpl,
-                                onClick = { selectedTemplate = tmpl },
-                                label = { Text(tmpl) }
-                            )
-                        }
-                    }
-                }
-
-                item {
-                    Text("Tone", style = MaterialTheme.typography.titleSmall)
-                    Spacer(Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        tones.forEach { tone ->
-                            FilterChip(
-                                selected = selectedTone == tone,
-                                onClick = { selectedTone = tone },
-                                label = { Text(tone) }
-                            )
-                        }
-                    }
-                }
-
-                item {
-                    Text("Output Language", style = MaterialTheme.typography.titleSmall)
-                    Spacer(Modifier.height(6.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        outputLanguages.forEach { lang ->
-                            FilterChip(
-                                selected = selectedLang == lang,
-                                onClick = { selectedLang = lang },
-                                label = { Text(lang.label) }
-                            )
-                        }
-                    }
-                }
-
-                item {
-                    OutlinedTextField(
-                        value = contextInput,
-                        onValueChange = { contextInput = it },
-                        label = { Text("Details, topic, or text to polish") },
-                        placeholder = {
-                            Text(
-                                if (selectedTemplate == "Grammar Correction") {
-                                    "Paste paragraph to proofread & correct..."
-                                } else {
-                                    "e.g., Recipient, purpose, dates, key points..."
-                                }
-                            )
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("writing_input_field"),
-                        minLines = 4,
-                        maxLines = 8
+                    Hologram3DHeaderBanner(
+                        badge = "EASY WRITER • 3D STUDIO",
+                        title = strings.featWritingStudio,
+                        subtitle = "Create ready-to-send emails, CVs, applications, or posts in seconds.",
+                        accentColor = DeepPurple,
+                        steps = listOf("Pick template", "Add short details", "Tap Generate"),
+                        isActive = toolOutput is UiState.Loading,
+                        orbSize = 66.dp
                     )
                 }
 
                 item {
-                    Button(
-                        onClick = {
-                            val prompt = """
-                                Create a $selectedTemplate in a $selectedTone tone.
-                                Details provided by user:
-                                ${contextInput.trim()}
-                                Make it ready to send/use, clean, and well-structured.
-                            """.trimIndent()
-                            toolsViewModel.runTextTool(
-                                feature = AiFeatureKey.WRITING,
-                                prompt = prompt,
-                                domainHint = "AI Writing Studio ($selectedTemplate)",
-                                aiLanguage = selectedLang
+                    Futuristic3DTiltCard(accentColor = DeepPurple) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text("1. Choose What to Write", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                templates.forEach { tmpl ->
+                                    FilterChip(
+                                        selected = selectedTemplate == tmpl,
+                                        onClick = { selectedTemplate = tmpl },
+                                        label = { Text(tmpl) }
+                                    )
+                                }
+                            }
+
+                            Text("2. Tone & Output Language", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                tones.forEach { tone ->
+                                    FilterChip(
+                                        selected = selectedTone == tone,
+                                        onClick = { selectedTone = tone },
+                                        label = { Text(tone) }
+                                    )
+                                }
+                            }
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                outputLanguages.forEach { lang ->
+                                    FilterChip(
+                                        selected = selectedLang == lang,
+                                        onClick = { selectedLang = lang },
+                                        label = { Text(lang.label) }
+                                    )
+                                }
+                            }
+
+                            OutlinedTextField(
+                                value = contextInput,
+                                onValueChange = { contextInput = it },
+                                label = { Text("3. Briefly describe what you want written") },
+                                placeholder = {
+                                    Text(
+                                        if (selectedTemplate == "Grammar Correction") {
+                                            "Paste paragraph to fix grammar..."
+                                        } else {
+                                            "e.g., 2-day sick leave email to my manager..."
+                                        }
+                                    )
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("writing_input_field"),
+                                minLines = 3,
+                                maxLines = 8
                             )
-                        },
-                        enabled = contextInput.isNotBlank() && toolOutput !is UiState.Loading,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-                            .testTag("writing_generate_button")
-                    ) {
-                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Generate $selectedTemplate")
+
+                            Button(
+                                onClick = {
+                                    val prompt = """
+                                        Create a $selectedTemplate in a $selectedTone tone.
+                                        Details provided by user:
+                                        ${contextInput.trim()}
+                                        Make it ready to send/use, clean, and well-structured.
+                                    """.trimIndent()
+                                    toolsViewModel.runTextTool(
+                                        feature = AiFeatureKey.WRITING,
+                                        prompt = prompt,
+                                        domainHint = "AI Writing Studio ($selectedTemplate)",
+                                        aiLanguage = selectedLang
+                                    )
+                                },
+                                enabled = contextInput.isNotBlank() && toolOutput !is UiState.Loading,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp)
+                                    .testTag("writing_generate_button")
+                            ) {
+                                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("Write $selectedTemplate")
+                            }
+                        }
                     }
                 }
 
@@ -399,90 +410,107 @@ fun TranslatorScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Box(modifier = Modifier.weight(1f)) {
-                            OutlinedButton(
-                                onClick = { showSourceMenu = true },
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text(sourceLang, maxLines = 1) }
-                            DropdownMenu(expanded = showSourceMenu, onDismissRequest = { showSourceMenu = false }) {
-                                supportedLanguages.forEach { lang ->
-                                    DropdownMenuItem(
-                                        text = { Text(lang) },
-                                        onClick = { sourceLang = lang; showSourceMenu = false }
-                                    )
-                                }
-                            }
-                        }
-
-                        IconButton(onClick = {
-                            val tmp = sourceLang
-                            sourceLang = targetLang
-                            targetLang = tmp
-                        }) {
-                            Icon(Icons.Rounded.SwapHoriz, contentDescription = "Swap languages")
-                        }
-
-                        Box(modifier = Modifier.weight(1f)) {
-                            OutlinedButton(
-                                onClick = { showTargetMenu = true },
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text(targetLang, maxLines = 1) }
-                            DropdownMenu(expanded = showTargetMenu, onDismissRequest = { showTargetMenu = false }) {
-                                supportedLanguages.forEach { lang ->
-                                    DropdownMenuItem(
-                                        text = { Text(lang) },
-                                        onClick = { targetLang = lang; showTargetMenu = false }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                item {
-                    OutlinedTextField(
-                        value = sourceText,
-                        onValueChange = { sourceText = it },
-                        label = { Text("Text in $sourceLang") },
-                        placeholder = { Text("Enter text or phrase to translate...") },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("translator_input_field"),
-                        minLines = 4,
-                        maxLines = 8
+                    Hologram3DHeaderBanner(
+                        badge = "UNIVERSAL TRANSLATOR",
+                        title = strings.featTranslator,
+                        subtitle = "Translate between 11 languages accurately and tap the speaker icon to hear it.",
+                        accentColor = EmeraldSuccess,
+                        steps = listOf("Pick languages", "Type or paste text", "Tap Translate"),
+                        isActive = toolOutput is UiState.Loading,
+                        orbSize = 66.dp
                     )
                 }
 
                 item {
-                    Button(
-                        onClick = {
-                            val prompt = """
-                                Translate the following text accurately from $sourceLang into $targetLang.
-                                Preserve meaning, tone, and politeness. Provide the translation first, and if helpful, a brief pronunciation note when translating to Urdu/Arabic/Pashto/Sindhi.
-                                Text:
-                                ${sourceText.trim()}
-                            """.trimIndent()
-                            toolsViewModel.runTextTool(
-                                feature = AiFeatureKey.TRANSLATOR,
-                                prompt = prompt,
-                                domainHint = "Translator ($sourceLang -> $targetLang)",
-                                aiLanguage = AiLanguage.AUTO
+                    Futuristic3DTiltCard(accentColor = EmeraldSuccess) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Box(modifier = Modifier.weight(1f)) {
+                                    OutlinedButton(
+                                        onClick = { showSourceMenu = true },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) { Text(sourceLang, maxLines = 1) }
+                                    DropdownMenu(expanded = showSourceMenu, onDismissRequest = { showSourceMenu = false }) {
+                                        supportedLanguages.forEach { lang ->
+                                            DropdownMenuItem(
+                                                text = { Text(lang) },
+                                                onClick = { sourceLang = lang; showSourceMenu = false }
+                                            )
+                                        }
+                                    }
+                                }
+
+                                IconButton(onClick = {
+                                    val tmp = sourceLang
+                                    sourceLang = targetLang
+                                    targetLang = tmp
+                                }) {
+                                    Icon(Icons.Rounded.SwapHoriz, contentDescription = "Swap languages")
+                                }
+
+                                Box(modifier = Modifier.weight(1f)) {
+                                    OutlinedButton(
+                                        onClick = { showTargetMenu = true },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) { Text(targetLang, maxLines = 1) }
+                                    DropdownMenu(expanded = showTargetMenu, onDismissRequest = { showTargetMenu = false }) {
+                                        supportedLanguages.forEach { lang ->
+                                            DropdownMenuItem(
+                                                text = { Text(lang) },
+                                                onClick = { targetLang = lang; showTargetMenu = false }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            OutlinedTextField(
+                                value = sourceText,
+                                onValueChange = { sourceText = it },
+                                label = { Text("Enter text in $sourceLang") },
+                                placeholder = { Text("Type or paste anything to translate...") },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("translator_input_field"),
+                                minLines = 4,
+                                maxLines = 8
                             )
-                        },
-                        enabled = sourceText.isNotBlank() && toolOutput !is UiState.Loading,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-                            .testTag("translate_button")
-                    ) {
-                        Icon(Icons.Rounded.Translate, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Translate to $targetLang")
+
+                            Button(
+                                onClick = {
+                                    val prompt = """
+                                        Translate the following text accurately from $sourceLang into $targetLang.
+                                        Preserve meaning, tone, and politeness. Provide the translation first, and if helpful, a brief pronunciation note when translating to Urdu/Arabic/Pashto/Sindhi.
+                                        Text:
+                                        ${sourceText.trim()}
+                                    """.trimIndent()
+                                    toolsViewModel.runTextTool(
+                                        feature = AiFeatureKey.TRANSLATOR,
+                                        prompt = prompt,
+                                        domainHint = "Translator ($sourceLang -> $targetLang)",
+                                        aiLanguage = AiLanguage.AUTO
+                                    )
+                                },
+                                enabled = sourceText.isNotBlank() && toolOutput !is UiState.Loading,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp)
+                                    .testTag("translate_button")
+                            ) {
+                                Icon(Icons.Rounded.Translate, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("Translate to $targetLang")
+                            }
+                        }
                     }
                 }
 

@@ -1,12 +1,18 @@
 package com.example.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Checklist
@@ -83,8 +89,12 @@ import com.example.ui.screens.SubscriptionScreen
 import com.example.ui.screens.TranslatorScreen
 import com.example.ui.screens.VoiceAssistantScreen
 import com.example.ui.screens.WritingStudioScreen
+import com.example.ui.theme.CyanAccent
+import com.example.ui.theme.DeepPurple
 import com.example.ui.theme.SamajhAITheme
 import com.example.ui.theme.ThemePreference
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import com.example.viewmodel.SamajhMainViewModel
 import com.example.viewmodel.SamajhToolsViewModel
 import com.google.firebase.Firebase
@@ -286,27 +296,44 @@ private fun SamajhAuthenticatedShell(
                     snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
                     bottomBar = {
                         if (showBottomChrome && !useNavRail) {
-                            NavigationBar(
-                                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
-                                tonalElevation = 4.dp
-                            ) {
-                                topLevelItems.forEach { item ->
-                                    val selected = navBackStackEntry?.destination?.hierarchy?.any { it.route == item.route } == true
-                                    NavigationBarItem(
-                                        selected = selected,
-                                        onClick = { navigateTop(item.route) },
-                                        icon = { Icon(item.icon, contentDescription = item.label) },
-                                        label = {
-                                            Text(
-                                                text = item.label,
-                                                maxLines = 1,
-                                                softWrap = false,
-                                                overflow = TextOverflow.Ellipsis,
-                                                fontSize = 11.sp
+                            Column {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(1.5.dp)
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                listOf(
+                                                    Color.Transparent,
+                                                    CyanAccent.copy(alpha = 0.75f),
+                                                    DeepPurple.copy(alpha = 0.75f),
+                                                    Color.Transparent
+                                                )
                                             )
-                                        },
-                                        modifier = Modifier.testTag(item.tag)
-                                    )
+                                        )
+                                )
+                                NavigationBar(
+                                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                                    tonalElevation = 4.dp
+                                ) {
+                                    topLevelItems.forEach { item ->
+                                        val selected = navBackStackEntry?.destination?.hierarchy?.any { it.route == item.route } == true
+                                        NavigationBarItem(
+                                            selected = selected,
+                                            onClick = { navigateTop(item.route) },
+                                            icon = { Icon(item.icon, contentDescription = item.label) },
+                                            label = {
+                                                Text(
+                                                    text = item.label,
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    fontSize = 11.sp
+                                                )
+                                            },
+                                            modifier = Modifier.testTag(item.tag)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -330,6 +357,21 @@ private fun SamajhAuthenticatedShell(
                                     )
                                 }
                             }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .width(1.5.dp)
+                                    .background(
+                                        Brush.verticalGradient(
+                                            listOf(
+                                                Color.Transparent,
+                                                CyanAccent.copy(alpha = 0.65f),
+                                                DeepPurple.copy(alpha = 0.65f),
+                                                Color.Transparent
+                                            )
+                                        )
+                                    )
+                            )
                         }
 
                         Box(modifier = Modifier.weight(1f)) {

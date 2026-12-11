@@ -171,7 +171,7 @@ fun DashboardScreen(
 
     val allTiles = listOf(
         DashboardTile(strings.featAiAssistant, strings.featAiAssistantSub, Icons.Rounded.AutoAwesome, DeepPurple, "tile_ai_chat", AppRoutes.CHAT),
-        DashboardTile("Futuristic AI Lab", "6 Pro Engines • Decision, Workflow, Wealth & Risk", Icons.Rounded.Bolt, Color(0xFF7C3AED), "tile_futuristic_lab", AppRoutes.FUTURISTIC_LAB),
+        DashboardTile("Pro AI Lab", "6 Smart Tools • Decisions, Tasks, Pitch, Contracts, Budget & Ideas", Icons.Rounded.Bolt, Color(0xFF7C3AED), "tile_futuristic_lab", AppRoutes.FUTURISTIC_LAB),
         DashboardTile(strings.featQuizArena, strings.featQuizArenaSub, Icons.Rounded.Quiz, CyanAccent, "tile_quiz_arena", AppRoutes.QUIZ_ARENA),
         DashboardTile(strings.featCodeCopilot, strings.featCodeCopilotSub, Icons.Rounded.Code, ElectricBlue, "tile_code_copilot", AppRoutes.CODE_COPILOT),
         DashboardTile(strings.featDocAnalyzer, strings.featDocAnalyzerSub, Icons.Rounded.Description, ElectricBlue, "tile_doc_analyzer", AppRoutes.DOCUMENT_ANALYZER),
@@ -419,12 +419,12 @@ fun DashboardScreen(
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     FuturisticHudBadge(
-                                        text = "NEXORA CORE • 3D LIVE",
+                                        text = "NEXORA 2090 • TAP TO CHAT",
                                         icon = Icons.Rounded.AutoAwesome,
                                         accentColor = CyanAccent
                                     )
                                     Text(
-                                        text = strings.appName,
+                                        text = "Ask Anything, Instantly",
                                         style = MaterialTheme.typography.headlineSmall,
                                         color = Color.White,
                                         fontWeight = FontWeight.Bold
@@ -438,10 +438,10 @@ fun DashboardScreen(
                                     )
                                     Surface(
                                         shape = CircleShape,
-                                        color = CyanAccent.copy(alpha = 0.22f)
+                                        color = CyanAccent.copy(alpha = 0.24f)
                                     ) {
                                         Text(
-                                            text = "${strings.featAiAssistant} →",
+                                            text = "Start ${strings.featAiAssistant} →",
                                             style = MaterialTheme.typography.labelMedium,
                                             color = Color.White,
                                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
@@ -601,14 +601,14 @@ fun DashboardScreen(
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            text = strings.allFeaturesTitle,
+                            text = "${strings.allFeaturesTitle} • Tap Any Tool",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
                         OutlinedTextField(
                             value = searchQuery,
                             onValueChange = { searchQuery = it },
-                            placeholder = { Text("Search AI tools (Quiz, Code, PDF, Translator...)") },
+                            placeholder = { Text("Search any tool (Quiz, Code, PDF, Bill, Translator...)") },
                             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                             trailingIcon = {
                                 if (searchQuery.isNotEmpty()) {
@@ -631,13 +631,14 @@ fun DashboardScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        rowItems.forEach { tile ->
+                        rowItems.forEachIndexed { colIndex, tile ->
                             DashboardModuleCard(
                                 title = tile.title,
                                 subtitle = tile.subtitle,
                                 icon = tile.icon,
                                 accentColor = tile.color,
                                 tag = tile.tag,
+                                phaseSeed = (rowIndex * columns + colIndex) * 0.65f,
                                 onClick = { onNavigate(tile.route) },
                                 modifier = Modifier.weight(1f)
                             )

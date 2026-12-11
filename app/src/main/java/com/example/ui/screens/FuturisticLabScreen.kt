@@ -81,8 +81,7 @@ import com.example.model.UserProfile
 import com.example.ui.components.AiOutputCard
 import com.example.ui.components.ErrorBannerCard
 import com.example.ui.components.Futuristic3DTiltCard
-import com.example.ui.components.FuturisticHudBadge
-import com.example.ui.components.Live3DNeuralOrb
+import com.example.ui.components.Hologram3DHeaderBanner
 import com.example.ui.components.LiveCyberHorizonBackground
 import com.example.ui.components.LoadingThinkingCard
 import com.example.ui.components.SamajhSubTopBar
@@ -123,12 +122,12 @@ fun FuturisticLabScreen(
     }
 
     val modes = listOf(
-        "Decision Brain",
-        "Workflow Architect",
-        "Pitch & Negotiation",
-        "Contract Risk Scanner",
-        "Wealth & Budget AI",
-        "Idea & Prompt Amplifier"
+        "Decide Better",
+        "Auto-Make Tasks",
+        "Practice Pitch",
+        "Check Contract Risks",
+        "Budget Planner",
+        "Grow Your Idea"
     )
     var selectedMode by remember { mutableIntStateOf(0) }
 
@@ -192,53 +191,15 @@ fun FuturisticLabScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 item {
-                    Futuristic3DTiltCard(accentColor = CyanAccent) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(
-                                            DeepPurple.copy(alpha = 0.90f),
-                                            ElectricBlue.copy(alpha = 0.85f)
-                                        )
-                                    )
-                                )
-                                .padding(18.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp)
-                            ) {
-                                Live3DNeuralOrb(
-                                    orbSize = 84.dp,
-                                    isActivePulse = toolOutput is UiState.Loading,
-                                    interactive = true
-                                )
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    FuturisticHudBadge(
-                                        text = "6 QUANTUM ENGINES",
-                                        icon = Icons.Rounded.Bolt,
-                                        accentColor = Color.White
-                                    )
-                                    Text(
-                                        "Nexora Futuristic Lab",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White
-                                    )
-                                    Text(
-                                        "Multi-Agent Council, Auto-Planner, Pitch Simulator, Risk Scanner, Wealth Optimizer & Idea Amplifier.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = Color.White.copy(alpha = 0.92f)
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    Hologram3DHeaderBanner(
+                        badge = "PRO AI LAB • 6 ENGINES",
+                        title = "Smart Pro Workspace",
+                        subtitle = "Tap any tool below for clear step-by-step plans, budget breakdowns, or contract checks.",
+                        accentColor = DeepPurple,
+                        steps = listOf("Pick a tool", "Enter details", "Get full plan"),
+                        isActive = toolOutput is UiState.Loading,
+                        orbSize = 72.dp
+                    )
                 }
 
                 if (!hasPaidAccess) {

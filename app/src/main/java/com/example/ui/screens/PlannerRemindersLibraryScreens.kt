@@ -88,10 +88,14 @@ import com.example.notifications.ReminderScheduler
 import androidx.compose.ui.graphics.Color
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.ErrorBannerCard
+import com.example.ui.components.Futuristic3DTiltCard
+import com.example.ui.components.Hologram3DHeaderBanner
 import com.example.ui.components.LiveCyberHorizonBackground
 import com.example.ui.components.LoadingThinkingCard
 import com.example.ui.components.SamajhSubTopBar
 import com.example.ui.theme.AmberWarning
+import com.example.ui.theme.CyanAccent
+import com.example.ui.theme.DeepPurple
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.RoseError
 import com.example.utils.DocumentProcessor
@@ -203,6 +207,17 @@ fun DailyPlannerContent(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
             item {
+                Hologram3DHeaderBanner(
+                    badge = "2090 DAILY PLANNER",
+                    title = strings.featDailyPlanner,
+                    subtitle = "Keep your daily and weekly tasks neat and easy to track.",
+                    accentColor = CyanAccent,
+                    steps = listOf("Tap + to add task", "Filter Today or Week", "Tick box when done"),
+                    orbSize = 56.dp
+                )
+            }
+
+            item {
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                     SegmentedButton(
                         selected = !showWeekly,
@@ -294,9 +309,10 @@ fun DailyPlannerContent(
                                 TaskPriority.MEDIUM -> AmberWarning
                                 TaskPriority.LOW -> EmeraldSuccess
                             }
-                            ElevatedCard(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = MaterialTheme.shapes.medium
+                            Futuristic3DTiltCard(
+                                accentColor = priorityColor,
+                                cornerRadius = 18.dp,
+                                modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
                                     modifier = Modifier
@@ -493,6 +509,17 @@ fun SmartRemindersContent(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                item {
+                    Hologram3DHeaderBanner(
+                        badge = "2090 TIME ALERTS",
+                        title = strings.featSmartReminders,
+                        subtitle = "Set quick alerts for bills, calls, medicines, or study times.",
+                        accentColor = DeepPurple,
+                        steps = listOf("Tap + to add alert", "Pick how soon", "Get notified on time"),
+                        orbSize = 56.dp
+                    )
+                }
+
             when (remindersState) {
                 is UiState.Loading -> item { LoadingThinkingCard("Loading reminders...") }
                 is UiState.Error -> item { ErrorBannerCard(message = remindersState.message) }
@@ -511,9 +538,10 @@ fun SmartRemindersContent(
                     } else {
                         val formatter = SimpleDateFormat("EEE, MMM d • h:mm a", Locale.getDefault())
                         items(reminders, key = { it.id }) { item ->
-                            ElevatedCard(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = MaterialTheme.shapes.medium
+                            Futuristic3DTiltCard(
+                                accentColor = if (item.completed) EmeraldSuccess else DeepPurple,
+                                cornerRadius = 18.dp,
+                                modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
                                     modifier = Modifier
@@ -694,6 +722,17 @@ fun PersonalLibraryScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
             item {
+                Hologram3DHeaderBanner(
+                    badge = "2090 SAVED VAULT",
+                    title = strings.featSavedHistory,
+                    subtitle = "All your saved AI answers, study notes & reports in one safe place.",
+                    accentColor = EmeraldSuccess,
+                    steps = listOf("Search or filter", "Tap any card to read", "Share or export"),
+                    orbSize = 60.dp
+                )
+            }
+
+            item {
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
@@ -753,11 +792,11 @@ fun PersonalLibraryScreen(
                         }
                     } else {
                         items(filtered, key = { it.id }) { item ->
-                            ElevatedCard(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { activeItem = item },
-                                shape = MaterialTheme.shapes.medium
+                            Futuristic3DTiltCard(
+                                accentColor = CyanAccent,
+                                cornerRadius = 18.dp,
+                                onClick = { activeItem = item },
+                                modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
                                     modifier = Modifier.padding(14.dp),

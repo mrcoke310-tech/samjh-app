@@ -65,8 +65,7 @@ import com.example.model.UiState
 import com.example.ui.components.AiOutputCard
 import com.example.ui.components.ErrorBannerCard
 import com.example.ui.components.Futuristic3DTiltCard
-import com.example.ui.components.FuturisticHudBadge
-import com.example.ui.components.Live3DNeuralOrb
+import com.example.ui.components.Hologram3DHeaderBanner
 import com.example.ui.components.LiveCyberHorizonBackground
 import com.example.ui.components.LoadingThinkingCard
 import com.example.ui.components.SamajhSubTopBar
@@ -124,41 +123,15 @@ fun QuizArenaScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 item {
-                    Futuristic3DTiltCard(accentColor = CyanAccent) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            Live3DNeuralOrb(
-                                orbSize = 72.dp,
-                                isActivePulse = quizState is UiState.Loading,
-                                interactive = true
-                            )
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                FuturisticHudBadge(
-                                    text = "LIVE QUIZ ENGINE",
-                                    icon = Icons.Rounded.Quiz,
-                                    accentColor = CyanAccent
-                                )
-                                Text(
-                                    text = "Practice Any Subject Instantly",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = "AI generates interactive MCQs with instant grading & explanations.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
+                    Hologram3DHeaderBanner(
+                        badge = "QUIZ PRACTICE • 3D LIVE",
+                        title = "Practice Any Subject",
+                        subtitle = "Pick a topic, tap answers, and see your live score and explanations right away.",
+                        accentColor = CyanAccent,
+                        steps = listOf("Pick topic", "Choose level", "Start Quiz"),
+                        isActive = quizState is UiState.Loading,
+                        orbSize = 68.dp
+                    )
                 }
 
                 item {
@@ -481,6 +454,18 @@ fun CodeCopilotScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 item {
+                    Hologram3DHeaderBanner(
+                        badge = "CODE HELPER • 3D COPILOT",
+                        title = strings.featCodeCopilot,
+                        subtitle = "Write new code, fix errors, or understand confusing code in plain language.",
+                        accentColor = ElectricBlue,
+                        steps = listOf("Pick language", "Pick mode", "Describe task"),
+                        isActive = toolOutput is UiState.Loading,
+                        orbSize = 66.dp
+                    )
+                }
+
+                item {
                     Futuristic3DTiltCard(accentColor = ElectricBlue) {
                         Column(
                             modifier = Modifier
@@ -488,12 +473,7 @@ fun CodeCopilotScreen(
                                 .padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            FuturisticHudBadge(
-                                text = "NEXORA CODE COPILOT",
-                                icon = Icons.Rounded.Terminal,
-                                accentColor = CyanAccent
-                            )
-                            Text("Programming Language", style = MaterialTheme.typography.titleSmall)
+                            Text("1. Programming Language", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                             Row(
                                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)

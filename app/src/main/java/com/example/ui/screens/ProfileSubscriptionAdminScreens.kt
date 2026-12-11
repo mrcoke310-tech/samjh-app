@@ -99,6 +99,7 @@ import com.example.ui.components.ConfirmDangerDialog
 import com.example.ui.components.ErrorBannerCard
 import com.example.ui.components.Futuristic3DTiltCard
 import com.example.ui.components.FuturisticHudBadge
+import com.example.ui.components.Hologram3DHeaderBanner
 import com.example.ui.components.LanguageSelectorRow
 import com.example.ui.components.LiveCyberHorizonBackground
 import com.example.ui.components.QuotaProgressCard
@@ -156,6 +157,17 @@ fun ProfileScreen(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
+                item {
+                    Hologram3DHeaderBanner(
+                        badge = "2090 PROFILE HUB",
+                        title = "Your Profile & Preferences",
+                        subtitle = "Change language, dark mode, check your daily limit, or manage your plan.",
+                        accentColor = ElectricBlue,
+                        steps = listOf("Pick language & theme", "Check daily usage", "Open Vault or Upgrade"),
+                        orbSize = 60.dp
+                    )
+                }
+
                 item {
                     Futuristic3DTiltCard(accentColor = ElectricBlue) {
                         Row(
@@ -588,6 +600,17 @@ fun SubscriptionScreen(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
+                item {
+                    Hologram3DHeaderBanner(
+                        badge = "2090 JAZZCASH UPGRADE",
+                        title = "Simple JazzCash Upgrade",
+                        subtitle = "Send payment to the Admin JazzCash number and upload your receipt screenshot.",
+                        accentColor = CyanAccent,
+                        steps = listOf("Copy number", "Send payment", "Upload receipt"),
+                        orbSize = 64.dp
+                    )
+                }
+
                 if (latestReviewed != null) {
                     item {
                         val isApproved = latestReviewed.status == UpgradeRequestStatus.APPROVED.name
@@ -764,7 +787,11 @@ fun SubscriptionScreen(
                         val thumbBitmap = remember(req.receiptImageBase64) {
                             DocumentProcessor.decodeBase64Bitmap(req.receiptImageBase64)
                         }
-                        ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                        Futuristic3DTiltCard(
+                            accentColor = badgeColor,
+                            cornerRadius = 18.dp,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),

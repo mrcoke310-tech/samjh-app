@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -20,7 +21,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
@@ -40,7 +40,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -52,7 +51,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -66,14 +64,15 @@ import com.example.i18n.LocalAppStrings
 import com.example.model.AiLanguage
 import com.example.model.ChatMessage
 import com.example.model.Conversation
-import com.example.model.LibraryItemType
 import com.example.model.UiState
-import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.ErrorBannerCard
+import com.example.ui.components.Futuristic3DTiltCard
+import com.example.ui.components.Hologram3DHeaderBanner
+import com.example.ui.components.Live3DNeuralOrb
 import com.example.ui.components.LiveCyberHorizonBackground
 import com.example.ui.components.LoadingThinkingCard
+import com.example.ui.theme.CyanAccent
 import com.example.ui.theme.DeepPurple
-import com.example.ui.theme.ElectricBlue
 import com.example.utils.DocumentProcessor
 import com.example.viewmodel.ChatScreenState
 
@@ -142,20 +141,11 @@ fun AiChatScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(Brush.linearGradient(listOf(DeepPurple, ElectricBlue))),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.AutoAwesome,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
+                        Live3DNeuralOrb(
+                            orbSize = 44.dp,
+                            isActivePulse = chatState.isGenerating || chatState.streamingReply.isNotEmpty(),
+                            interactive = true
+                        )
                         Column {
                             Text(
                                 text = strings.featAiAssistant,
@@ -163,9 +153,9 @@ fun AiChatScreen(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = selectedAiLanguage.label,
+                                text = "${selectedAiLanguage.label} • Live 3D AI",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.secondary
+                                color = CyanAccent
                             )
                         }
                     }
@@ -213,25 +203,51 @@ fun AiChatScreen(
         ) {
             if (messages.isEmpty() && !chatState.isGenerating && chatState.streamingReply.isBlank()) {
                 item {
-                    EmptyStateCard(
-                        icon = Icons.Rounded.AutoAwesome,
+                    Hologram3DHeaderBanner(
+                        badge = "NEXORA 2090 CHAT",
                         title = strings.featAiAssistant,
-                        subtitle = strings.quickAskHint
+                        subtitle = "Ask any question, draft messages, or get easy step-by-step answers.",
+                        accentColor = CyanAccent,
+                        steps = listOf("Pick reply language", "Tap an example or type", "Save best replies"),
+                        isActive = false,
+                        orbSize = 68.dp
                     )
                 }
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            text = "Try asking:",
+                            text = "Tap a quick question to try:",
                             style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         quickPrompts.forEach { prompt ->
-                            SuggestionChip(
+                            Futuristic3DTiltCard(
+                                accentColor = CyanAccent,
+                                cornerRadius = 16.dp,
                                 onClick = { onSendMessage(prompt) },
-                                label = { Text(prompt) },
                                 modifier = Modifier.fillMaxWidth()
-                            )
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.AutoAwesome,
+                                        contentDescription = null,
+                                        tint = CyanAccent,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = prompt,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -432,10 +448,18 @@ private fun ChatBubbleItem(
                 bottomStart = if (isUser) 18.dp else 4.dp,
                 bottomEnd = if (isUser) 4.dp else 18.dp
             ),
+            border = if (!isUser) {
+                BorderStroke(
+                    width = 1.dp,
+                    brush = Brush.linearGradient(
+                        listOf(CyanAccent.copy(alpha = 0.45f), DeepPurple.copy(alpha = 0.35f))
+                    )
+                )
+            } else null,
             color = if (isUser) {
                 MaterialTheme.colorScheme.primary
             } else {
-                MaterialTheme.colorScheme.surfaceVariant
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.92f)
             }
         ) {
             Text(

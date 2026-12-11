@@ -68,9 +68,15 @@ import com.example.model.UiState
 import com.example.ui.components.AiOutputCard
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.ErrorBannerCard
+import com.example.ui.components.Futuristic3DTiltCard
+import com.example.ui.components.Hologram3DHeaderBanner
 import com.example.ui.components.LiveCyberHorizonBackground
 import com.example.ui.components.LoadingThinkingCard
 import com.example.ui.components.SamajhSubTopBar
+import com.example.ui.theme.AmberWarning
+import com.example.ui.theme.CyanAccent
+import com.example.ui.theme.DeepPurple
+import com.example.ui.theme.EmeraldSuccess
 import com.example.utils.DocumentProcessor
 import com.example.viewmodel.SamajhToolsViewModel
 
@@ -103,6 +109,12 @@ fun MultimodalMediaAnalyzerScreen(
         MediaToolMode.DOCUMENT -> strings.featDocAnalyzer
         MediaToolMode.PDF -> strings.featPdfTools
         MediaToolMode.IMAGE -> strings.featImageAnalyzer
+    }
+
+    val accentColor = when (mode) {
+        MediaToolMode.DOCUMENT -> CyanAccent
+        MediaToolMode.PDF -> AmberWarning
+        MediaToolMode.IMAGE -> EmeraldSuccess
     }
 
     val actions = when (mode) {
@@ -175,7 +187,7 @@ fun MultimodalMediaAnalyzerScreen(
             topBar = {
                 SamajhSubTopBar(
                     title = title,
-                    subtitle = "Max ${maxFileSizeMb}MB • Never invents unreadable details",
+                    subtitle = "Max ${maxFileSizeMb}MB • Clear & accurate reading",
                     onBack = onBack
                 )
             }
@@ -195,21 +207,39 @@ fun MultimodalMediaAnalyzerScreen(
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     item {
-                        Surface(
-                            shape = MaterialTheme.shapes.medium,
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
-                        ) {
+                        Hologram3DHeaderBanner(
+                            badge = when (mode) {
+                                MediaToolMode.DOCUMENT -> "2090 DOC SCANNER"
+                                MediaToolMode.PDF -> "2090 PDF SCANNER"
+                                MediaToolMode.IMAGE -> "2090 PHOTO VISION"
+                            },
+                            title = title,
+                            subtitle = when (mode) {
+                                MediaToolMode.PDF -> "Upload any PDF to get an easy summary, key dates, or study notes."
+                                MediaToolMode.IMAGE -> "Pick a photo or snap a picture to read text or explain diagrams."
+                                MediaToolMode.DOCUMENT -> "Scan bills, letters, or forms and understand every detail clearly."
+                            },
+                            accentColor = accentColor,
+                            steps = listOf("Pick photo or PDF", "Choose what to do", "Tap Analyze"),
+                            isActive = isLoadingMedia || toolOutput is UiState.Loading,
+                            orbSize = 68.dp
+                        )
+                    }
+
+                    item {
+                        Futuristic3DTiltCard(accentColor = accentColor) {
                             Column(
-                                modifier = Modifier.padding(14.dp),
+                                modifier = Modifier.padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Text(
                                     text = when (mode) {
-                                        MediaToolMode.PDF -> "Select a PDF document (up to 5 rendered pages analyzed cleanly)"
-                                        MediaToolMode.IMAGE -> "Pick an image or capture a photo"
-                                        MediaToolMode.DOCUMENT -> "Upload a PDF, image, or capture a document photo"
+                                        MediaToolMode.PDF -> "1. Choose a PDF file (up to 5 pages)"
+                                        MediaToolMode.IMAGE -> "1. Pick an image or take a photo"
+                                        MediaToolMode.DOCUMENT -> "1. Pick a PDF, image, or camera photo"
                                     },
-                                    style = MaterialTheme.typography.titleSmall
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold
                                 )
                                 FlowRow(
                                     modifier = Modifier.fillMaxWidth(),
@@ -260,125 +290,128 @@ fun MultimodalMediaAnalyzerScreen(
                                         }
                                     }
                                 }
-                        if (isLoadingMedia) {
-                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                        }
-                        if (mediaLoadError != null) {
-                            ErrorBannerCard(message = mediaLoadError!!)
+                                if (isLoadingMedia) {
+                                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                                }
+                                if (mediaLoadError != null) {
+                                    ErrorBannerCard(message = mediaLoadError!!)
+                                }
+                            }
                         }
                     }
-                }
-            }
 
-            if (loadedMedia != null) {
-                val media = loadedMedia!!
-                item {
-                    Surface(
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surface
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Text(
-                                text = "${media.fileName} • ${media.pageCount} page(s)",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Row(
-                                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                media.bitmaps.forEachIndexed { idx, bmp ->
-                                    Image(
-                                        bitmap = bmp.asImageBitmap(),
-                                        contentDescription = "Page ${idx + 1}",
-                                        modifier = Modifier
-                                            .height(140.dp)
-                                            .width(108.dp)
-                                            .clip(RoundedCornerShape(10.dp)),
-                                        contentScale = ContentScale.Crop
+                    if (loadedMedia != null) {
+                        val media = loadedMedia!!
+                        item {
+                            Futuristic3DTiltCard(accentColor = EmeraldSuccess) {
+                                Column(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Text(
+                                        text = "${media.fileName} • ${media.pageCount} page(s) ready",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold
                                     )
+                                    Row(
+                                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        media.bitmaps.forEachIndexed { idx, bmp ->
+                                            Image(
+                                                bitmap = bmp.asImageBitmap(),
+                                                contentDescription = "Page ${idx + 1}",
+                                                modifier = Modifier
+                                                    .height(140.dp)
+                                                    .width(108.dp)
+                                                    .clip(RoundedCornerShape(10.dp)),
+                                                contentScale = ContentScale.Crop
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
+                    } else if (!isLoadingMedia) {
+                        item {
+                            EmptyStateCard(
+                                icon = when (mode) {
+                                    MediaToolMode.PDF -> Icons.Rounded.PictureAsPdf
+                                    MediaToolMode.IMAGE -> Icons.Rounded.Image
+                                    MediaToolMode.DOCUMENT -> Icons.Rounded.Description
+                                },
+                                title = "No file selected yet",
+                                subtitle = "Pick a photo, document, or PDF above to begin."
+                            )
+                        }
                     }
-                }
-            } else if (!isLoadingMedia) {
-                item {
-                    EmptyStateCard(
-                        icon = when (mode) {
-                            MediaToolMode.PDF -> Icons.Rounded.PictureAsPdf
-                            MediaToolMode.IMAGE -> Icons.Rounded.Image
-                            MediaToolMode.DOCUMENT -> Icons.Rounded.Description
-                        },
-                        title = "No file selected yet",
-                        subtitle = "Upload a document, PDF, or photo to summarize, extract dates/amounts, translate, or ask questions."
-                    )
-                }
-            }
 
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "Analysis Mode",
-                        style = MaterialTheme.typography.titleSmall
-                    )
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        actions.forEach { act ->
-                            FilterChip(
-                                selected = selectedAction == act,
-                                onClick = { selectedAction = act },
-                                label = { Text(act) }
-                            )
+                    item {
+                        Futuristic3DTiltCard(accentColor = DeepPurple) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text(
+                                    text = "2. Choose What AI Should Do",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Row(
+                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    actions.forEach { act ->
+                                        FilterChip(
+                                            selected = selectedAction == act,
+                                            onClick = { selectedAction = act },
+                                            label = { Text(act) }
+                                        )
+                                    }
+                                }
+                                OutlinedTextField(
+                                    value = customQuestion,
+                                    onValueChange = { customQuestion = it },
+                                    label = { Text("3. Optional question") },
+                                    placeholder = { Text("e.g., What is the due date and total amount?") },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    minLines = 2,
+                                    maxLines = 4
+                                )
+                                Button(
+                                    onClick = {
+                                        val featureKey = when (mode) {
+                                            MediaToolMode.DOCUMENT -> AiFeatureKey.DOCUMENT
+                                            MediaToolMode.PDF -> AiFeatureKey.PDF
+                                            MediaToolMode.IMAGE -> AiFeatureKey.IMAGE
+                                        }
+                                        val prompt = buildString {
+                                            append("Action requested: $selectedAction.\n")
+                                            if (customQuestion.isNotBlank()) {
+                                                append("User question: ${customQuestion.trim()}\n")
+                                            }
+                                            append("Strict rule: Only report text, numbers, dates, and visual elements clearly visible. If anything is blurry, cut off, or uncertain, explicitly mark it as [Unclear / Not visible]. Do not invent details.")
+                                        }
+                                        toolsViewModel.runMultimodalTool(
+                                            feature = featureKey,
+                                            prompt = prompt,
+                                            domainHint = "Multimodal $title",
+                                            aiLanguage = aiLanguage
+                                        )
+                                    },
+                                    enabled = loadedMedia != null && toolOutput !is UiState.Loading,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(50.dp)
+                                        .testTag("analyze_media_button")
+                                ) {
+                                    Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Analyze with Nexora AI")
+                                }
+                            }
                         }
                     }
-                    OutlinedTextField(
-                        value = customQuestion,
-                        onValueChange = { customQuestion = it },
-                        label = { Text("Optional question or specific instructions") },
-                        placeholder = { Text("e.g., What is the due date and total amount?") },
-                        modifier = Modifier.fillMaxWidth(),
-                        minLines = 2,
-                        maxLines = 4
-                    )
-                    Button(
-                        onClick = {
-                            val featureKey = when (mode) {
-                                MediaToolMode.DOCUMENT -> AiFeatureKey.DOCUMENT
-                                MediaToolMode.PDF -> AiFeatureKey.PDF
-                                MediaToolMode.IMAGE -> AiFeatureKey.IMAGE
-                            }
-                            val prompt = buildString {
-                                append("Action requested: $selectedAction.\n")
-                                if (customQuestion.isNotBlank()) {
-                                    append("User question: ${customQuestion.trim()}\n")
-                                }
-                                append("Strict rule: Only report text, numbers, dates, and visual elements clearly visible. If anything is blurry, cut off, or uncertain, explicitly mark it as [Unclear / Not visible]. Do not invent details.")
-                            }
-                            toolsViewModel.runMultimodalTool(
-                                feature = featureKey,
-                                prompt = prompt,
-                                domainHint = "Multimodal $title",
-                                aiLanguage = aiLanguage
-                            )
-                        },
-                        enabled = loadedMedia != null && toolOutput !is UiState.Loading,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-                            .testTag("analyze_media_button")
-                    ) {
-                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Analyze with Nexora AI")
-                    }
-                }
-            }
 
             when (val out = toolOutput) {
                 is UiState.Loading -> {
