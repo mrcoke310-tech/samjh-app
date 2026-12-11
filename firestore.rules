@@ -1,0 +1,458 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() &&
+             ('email_verified' in request.auth.token) &&
+             request.auth.token.email_verified == true &&
+             ('email' in request.auth.token) &&
+             request.auth.token.email == 'mrcoke310@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() ||
+             (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.email is string && data.email.size() <= 120 &&
+             (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             data.uiLanguage in ['ENGLISH', 'URDU', 'ROMAN_URDU'] &&
+             data.aiLanguage in ['AUTO', 'ENGLISH', 'URDU', 'ROMAN_URDU'] &&
+             data.themeMode in ['SYSTEM', 'LIGHT', 'DARK'] &&
+             data.planTier in ['FREE', 'PRO', 'PREMIUM'] &&
+             data.dailyAiCount is int && data.dailyAiCount >= 0 && data.dailyAiCount <= 100000 &&
+             data.dailyResetDate is string && data.dailyResetDate.size() >= 1 && data.dailyResetDate.size() <= 20 &&
+             data.totalAiCount is int && data.totalAiCount >= 0 && data.totalAiCount <= 10000000;
+    }
+
+    function isValidConversation(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.lastMessage is string && data.lastMessage.size() <= 500 &&
+             data.language in ['AUTO', 'ENGLISH', 'URDU', 'ROMAN_URDU'] &&
+             data.bookmarked is bool &&
+             data.messageCount is int && data.messageCount >= 0 && data.messageCount <= 5000;
+    }
+
+    function isValidMessage(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.conversationId is string && data.conversationId.size() >= 1 && data.conversationId.size() <= 128 &&
+             data.role in ['USER', 'ASSISTANT'] &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 20000;
+    }
+
+    function isValidTask(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             data.notes is string && data.notes.size() <= 1000 &&
+             data.category in ['PERSONAL', 'WORK', 'STUDY', 'BILLS', 'HEALTH', 'BUSINESS'] &&
+             data.priority in ['LOW', 'MEDIUM', 'HIGH'] &&
+             data.dueDate is string && data.dueDate.size() >= 1 && data.dueDate.size() <= 20 &&
+             data.completed is bool;
+    }
+
+    function isValidReminder(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             data.notes is string && data.notes.size() <= 500 &&
+             data.category in ['PERSONAL', 'BILL', 'STUDY', 'IMPORTANT_DATE'] &&
+             data.triggerAtMillis is int && data.triggerAtMillis > 0 &&
+             data.notificationId is int && data.notificationId >= 0 &&
+             data.completed is bool;
+    }
+
+    function isValidLibraryItem(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.itemType in ['CHAT', 'DOCUMENT', 'PDF', 'IMAGE', 'WRITING', 'TRANSLATION'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.summary is string && data.summary.size() <= 400 &&
+             data.content is string && data.content.size() >= 1 && data.content.size() <= 40000 &&
+             data.language is string && data.language.size() >= 1 && data.language.size() <= 30 &&
+             data.bookmarked is bool;
+    }
+
+    function isValidUsageRecord(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.feature in ['CHAT', 'DOCUMENT', 'PDF', 'IMAGE', 'WRITING', 'TRANSLATOR', 'VOICE', 'FUTURISTIC'] &&
+             data.dateKey is string && data.dateKey.size() >= 1 && data.dateKey.size() <= 20 &&
+             data.count is int && data.count >= 1 && data.count <= 10000;
+    }
+
+    function isValidFeedback(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.userEmail is string && data.userEmail.size() <= 120 &&
+             data.category in ['BUG', 'FEATURE', 'GENERAL', 'UPGRADE_REQUEST'] &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 2000 &&
+             data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+             data.status in ['OPEN', 'REVIEWED', 'RESOLVED'];
+    }
+
+    function isValidAnnouncement(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             data.body is string && data.body.size() >= 1 && data.body.size() <= 2000 &&
+             data.active is bool &&
+             data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128;
+    }
+
+    function isValidPlanSettings(data) {
+      return data.freeDailyLimit is int && data.freeDailyLimit >= 1 && data.freeDailyLimit <= 5000 &&
+             data.proDailyLimit is int && data.proDailyLimit >= 1 && data.proDailyLimit <= 20000 &&
+             data.premiumDailyLimit is int && data.premiumDailyLimit >= 1 && data.premiumDailyLimit <= 100000 &&
+             data.maxFileSizeMb is int && data.maxFileSizeMb >= 1 && data.maxFileSizeMb <= 25 &&
+             (!('proPricePkr' in data) || (data.proPricePkr is int && data.proPricePkr >= 0 && data.proPricePkr <= 1000000)) &&
+             (!('premiumPricePkr' in data) || (data.premiumPricePkr is int && data.premiumPricePkr >= 0 && data.premiumPricePkr <= 1000000)) &&
+             (!('easypaisaNumber' in data) || (data.easypaisaNumber is string && data.easypaisaNumber.size() <= 40)) &&
+             (!('easypaisaTitle' in data) || (data.easypaisaTitle is string && data.easypaisaTitle.size() <= 80)) &&
+             (!('jazzcashNumber' in data) || (data.jazzcashNumber is string && data.jazzcashNumber.size() <= 40)) &&
+             (!('jazzcashTitle' in data) || (data.jazzcashTitle is string && data.jazzcashTitle.size() <= 80)) &&
+             (!('cardCheckoutUrl' in data) || (data.cardCheckoutUrl is string && data.cardCheckoutUrl.size() <= 300)) &&
+             data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             data.addedBy is string && data.addedBy.size() >= 1 && data.addedBy.size() <= 128;
+    }
+
+    function isValidUpgradeRequest(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 80 &&
+             data.userEmail is string && data.userEmail.size() <= 120 &&
+             data.requestedPlan in ['PRO', 'PREMIUM'] &&
+             data.paymentMethod in ['EASYPAISA', 'JAZZCASH', 'DEBIT_CARD'] &&
+             data.amountPkr is int && data.amountPkr >= 0 && data.amountPkr <= 1000000 &&
+             data.senderAccount is string && data.senderAccount.size() <= 80 &&
+             data.transactionRef is string && data.transactionRef.size() <= 80 &&
+             (!('receiptImageBase64' in data) || (data.receiptImageBase64 is string && data.receiptImageBase64.size() <= 450000)) &&
+             (data.transactionRef.size() >= 1 || ('receiptImageBase64' in data && data.receiptImageBase64.size() >= 10)) &&
+             data.notes is string && data.notes.size() <= 500 &&
+             data.status in ['PENDING', 'APPROVED', 'REJECTED'] &&
+             data.adminNote is string && data.adminNote.size() <= 300;
+    }
+
+    // 1. User Profiles (PII isolated to owner or admin; planTier protected against self-upgrade)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().planTier == 'FREE' &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'email', 'uiLanguage', 'aiLanguage', 'themeMode', 'planTier', 'dailyAiCount', 'dailyResetDate', 'totalAiCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'photoUrl', 'uiLanguage', 'aiLanguage', 'themeMode', 'planTier', 'dailyAiCount', 'dailyResetDate', 'totalAiCount', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       (
+                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'uiLanguage', 'aiLanguage', 'themeMode', 'planTier', 'dailyAiCount', 'dailyResetDate', 'totalAiCount', 'updatedAt'])) ||
+                         (isOwner(userId) &&
+                          incoming().planTier == existing().planTier &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'uiLanguage', 'aiLanguage', 'themeMode', 'dailyAiCount', 'dailyResetDate', 'totalAiCount', 'updatedAt']))
+                       );
+
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      // 2. Conversations
+      match /conversations/{conversationId} {
+        allow get: if isValidId(conversationId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+
+        allow create: if isOwner(userId) &&
+                         isValidId(conversationId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'title', 'lastMessage', 'language', 'bookmarked', 'messageCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'lastMessage', 'language', 'bookmarked', 'messageCount', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidConversation(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(conversationId) &&
+                         isValidConversation(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'lastMessage', 'language', 'bookmarked', 'messageCount', 'updatedAt']);
+
+        allow delete: if isValidId(conversationId) && (isOwner(userId) || isAdmin());
+
+        // 3. Messages
+        match /messages/{messageId} {
+          allow get: if isValidId(messageId) && (isOwner(userId) || isAdmin());
+          allow list: if isOwner(userId) || isAdmin();
+
+          allow create: if isOwner(userId) &&
+                           isValidId(conversationId) &&
+                           isValidId(messageId) &&
+                           incoming().userId == userId &&
+                           incoming().conversationId == conversationId &&
+                           incoming().keys().hasAll(['userId', 'conversationId', 'role', 'text', 'createdAt']) &&
+                           incoming().keys().hasOnly(['userId', 'conversationId', 'role', 'text', 'createdAt']) &&
+                           isValidTimestamp(incoming().createdAt) &&
+                           isValidMessage(incoming()) &&
+                           exists(/databases/$(database)/documents/users/$(userId)/conversations/$(conversationId));
+
+          allow update: if false;
+          allow delete: if isValidId(messageId) && (isOwner(userId) || isAdmin());
+        }
+      }
+
+      // 4. Daily Planner Tasks
+      match /tasks/{taskId} {
+        allow get: if isValidId(taskId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+
+        allow create: if isOwner(userId) &&
+                         isValidId(taskId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'title', 'notes', 'category', 'priority', 'dueDate', 'completed', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'notes', 'category', 'priority', 'dueDate', 'completed', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidTask(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(taskId) &&
+                         isValidTask(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'notes', 'category', 'priority', 'dueDate', 'completed', 'updatedAt']);
+
+        allow delete: if isValidId(taskId) && (isOwner(userId) || isAdmin());
+      }
+
+      // 5. Smart Reminders
+      match /reminders/{reminderId} {
+        allow get: if isValidId(reminderId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+
+        allow create: if isOwner(userId) &&
+                         isValidId(reminderId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'title', 'notes', 'category', 'triggerAtMillis', 'notificationId', 'completed', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'notes', 'category', 'triggerAtMillis', 'notificationId', 'completed', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidReminder(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(reminderId) &&
+                         isValidReminder(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'notes', 'category', 'triggerAtMillis', 'notificationId', 'completed', 'updatedAt']);
+
+        allow delete: if isValidId(reminderId) && (isOwner(userId) || isAdmin());
+      }
+
+      // 6. Personal Library
+      match /library/{itemId} {
+        allow get: if isValidId(itemId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+
+        allow create: if isOwner(userId) &&
+                         isValidId(itemId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'itemType', 'title', 'summary', 'content', 'language', 'bookmarked', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'itemType', 'title', 'summary', 'content', 'language', 'bookmarked', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidLibraryItem(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(itemId) &&
+                         isValidLibraryItem(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'summary', 'content', 'bookmarked', 'updatedAt']);
+
+        allow delete: if isValidId(itemId) && (isOwner(userId) || isAdmin());
+      }
+
+      // 7. Usage Records
+      match /usageRecords/{recordId} {
+        allow get: if isValidId(recordId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+
+        allow create: if isOwner(userId) &&
+                         isValidId(recordId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'feature', 'dateKey', 'count', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'feature', 'dateKey', 'count', 'createdAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidUsageRecord(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(recordId) &&
+                         isValidUsageRecord(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().feature == existing().feature &&
+                         incoming().dateKey == existing().dateKey &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['count']);
+
+        allow delete: if isValidId(recordId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // 8. Feedback (owner can create & read own; admin can triage/update status)
+    match /feedback/{feedbackId} {
+      allow get: if isValidId(feedbackId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(feedbackId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'OPEN' &&
+                       incoming().keys().hasAll(['userId', 'userEmail', 'category', 'message', 'rating', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'userEmail', 'category', 'message', 'rating', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidFeedback(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(feedbackId) &&
+                       isValidFeedback(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+      allow delete: if isValidId(feedbackId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // 9. Announcements (signed-in users list active only; admins manage all)
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId) && isSignedIn() && (existing().active == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.active == true || isAdmin());
+
+      allow create: if isAdmin() &&
+                       isValidId(announcementId) &&
+                       incoming().createdBy == request.auth.uid &&
+                       incoming().keys().hasAll(['title', 'body', 'active', 'createdBy', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['title', 'body', 'active', 'createdBy', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidAnnouncement(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(announcementId) &&
+                       isValidAnnouncement(incoming()) &&
+                       incoming().createdBy == existing().createdBy &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'active', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(announcementId);
+    }
+
+    // 10. Global App Settings (plan_limits + configurable payment instructions)
+    match /app_settings/{settingId} {
+      allow get: if isValidId(settingId) && isSignedIn();
+      allow list: if isAdmin();
+
+      allow create: if isAdmin() &&
+                       isValidId(settingId) &&
+                       incoming().keys().hasAll(['freeDailyLimit', 'proDailyLimit', 'premiumDailyLimit', 'maxFileSizeMb', 'updatedBy', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['freeDailyLimit', 'proDailyLimit', 'premiumDailyLimit', 'maxFileSizeMb', 'proPricePkr', 'premiumPricePkr', 'easypaisaNumber', 'easypaisaTitle', 'jazzcashNumber', 'jazzcashTitle', 'cardCheckoutUrl', 'updatedBy', 'updatedAt']) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidPlanSettings(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(settingId) &&
+                       isValidPlanSettings(incoming()) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['freeDailyLimit', 'proDailyLimit', 'premiumDailyLimit', 'maxFileSizeMb', 'proPricePkr', 'premiumPricePkr', 'easypaisaNumber', 'easypaisaTitle', 'jazzcashNumber', 'jazzcashTitle', 'cardCheckoutUrl', 'updatedBy', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(settingId);
+    }
+
+    // 11. Trusted Admins Registry (managed strictly by verified master admin)
+    match /admins/{uid} {
+      allow get: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isBootstrappedAdmin() &&
+                       isValidId(uid) &&
+                       incoming().addedBy == request.auth.uid &&
+                       incoming().keys().hasAll(['email', 'addedBy', 'createdAt']) &&
+                       incoming().keys().hasOnly(['email', 'addedBy', 'createdAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidAdminRecord(incoming());
+      allow update: if false;
+      allow delete: if isBootstrappedAdmin() && isValidId(uid);
+    }
+
+    // 12. Payment & Plan Upgrade Verification Requests (Easypaisa, JazzCash, Debit Card Ref)
+    match /upgrade_requests/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(requestId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'PENDING' &&
+                       incoming().adminNote == '' &&
+                       incoming().keys().hasAll(['userId', 'userName', 'userEmail', 'requestedPlan', 'paymentMethod', 'amountPkr', 'senderAccount', 'transactionRef', 'notes', 'status', 'adminNote', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'userName', 'userEmail', 'requestedPlan', 'paymentMethod', 'amountPkr', 'senderAccount', 'transactionRef', 'receiptImageBase64', 'notes', 'status', 'adminNote', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidUpgradeRequest(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(requestId) &&
+                       isValidUpgradeRequest(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (incoming().status != 'REJECTED' || incoming().adminNote.size() >= 1) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt']);
+
+      allow delete: if isValidId(requestId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+    }
+  }
+}

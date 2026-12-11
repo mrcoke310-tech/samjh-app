@@ -1,0 +1,252 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile, language/theme preferences, subscription tier, and AI usage counters.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated Firebase UID" },
+        "displayName": { "type": "string", "description": "User display name" },
+        "email": { "type": "string", "description": "User email address" },
+        "photoUrl": { "type": "string", "description": "Optional profile avatar URL" },
+        "uiLanguage": { "type": "string", "enum": ["ENGLISH", "URDU", "ROMAN_URDU"] },
+        "aiLanguage": { "type": "string", "enum": ["AUTO", "ENGLISH", "URDU", "ROMAN_URDU"] },
+        "themeMode": { "type": "string", "enum": ["SYSTEM", "LIGHT", "DARK"] },
+        "planTier": { "type": "string", "enum": ["FREE", "PRO", "PREMIUM"] },
+        "dailyAiCount": { "type": "integer" },
+        "dailyResetDate": { "type": "string", "description": "YYYY-MM-DD" },
+        "totalAiCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "displayName", "email", "uiLanguage", "aiLanguage", "themeMode", "planTier", "dailyAiCount", "dailyResetDate", "totalAiCount", "createdAt", "updatedAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "AI Assistant conversation thread.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "lastMessage": { "type": "string" },
+        "language": { "type": "string", "enum": ["AUTO", "ENGLISH", "URDU", "ROMAN_URDU"] },
+        "bookmarked": { "type": "boolean" },
+        "messageCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "lastMessage", "language", "bookmarked", "messageCount", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Single message inside an AI conversation.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "conversationId": { "type": "string" },
+        "role": { "type": "string", "enum": ["USER", "ASSISTANT"] },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "conversationId", "role", "text", "createdAt"]
+    },
+    "PlannerTask": {
+      "title": "PlannerTask",
+      "description": "Daily planner task item.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "notes": { "type": "string" },
+        "category": { "type": "string", "enum": ["PERSONAL", "WORK", "STUDY", "BILLS", "HEALTH", "BUSINESS"] },
+        "priority": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH"] },
+        "dueDate": { "type": "string" },
+        "completed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "notes", "category", "priority", "dueDate", "completed", "createdAt", "updatedAt"]
+    },
+    "SmartReminder": {
+      "title": "SmartReminder",
+      "description": "Scheduled smart reminder with local notification trigger time.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "notes": { "type": "string" },
+        "category": { "type": "string", "enum": ["PERSONAL", "BILL", "STUDY", "IMPORTANT_DATE"] },
+        "triggerAtMillis": { "type": "integer" },
+        "notificationId": { "type": "integer" },
+        "completed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "notes", "category", "triggerAtMillis", "notificationId", "completed", "createdAt", "updatedAt"]
+    },
+    "LibraryItem": {
+      "title": "LibraryItem",
+      "description": "Saved personal library item (chats, documents, PDFs, images, writing, translations).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "itemType": { "type": "string", "enum": ["CHAT", "DOCUMENT", "PDF", "IMAGE", "WRITING", "TRANSLATION"] },
+        "title": { "type": "string" },
+        "summary": { "type": "string" },
+        "content": { "type": "string" },
+        "language": { "type": "string" },
+        "bookmarked": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "itemType", "title", "summary", "content", "language", "bookmarked", "createdAt", "updatedAt"]
+    },
+    "UsageRecord": {
+      "title": "UsageRecord",
+      "description": "Daily per-feature AI usage record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "feature": { "type": "string", "enum": ["CHAT", "DOCUMENT", "PDF", "IMAGE", "WRITING", "TRANSLATOR", "VOICE", "FUTURISTIC"] },
+        "dateKey": { "type": "string" },
+        "count": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "feature", "dateKey", "count", "createdAt"]
+    },
+    "UserFeedback": {
+      "title": "UserFeedback",
+      "description": "User submitted feedback or upgrade inquiry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "category": { "type": "string", "enum": ["BUG", "FEATURE", "GENERAL", "UPGRADE_REQUEST"] },
+        "message": { "type": "string" },
+        "rating": { "type": "integer" },
+        "status": { "type": "string", "enum": ["OPEN", "REVIEWED", "RESOLVED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userEmail", "category", "message", "rating", "status", "createdAt", "updatedAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Admin published announcement.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "body", "active", "createdBy", "createdAt", "updatedAt"]
+    },
+    "PlanSettings": {
+      "title": "PlanSettings",
+      "description": "Configurable plan quotas, pricing, and payment instructions.",
+      "type": "object",
+      "properties": {
+        "freeDailyLimit": { "type": "integer" },
+        "proDailyLimit": { "type": "integer" },
+        "premiumDailyLimit": { "type": "integer" },
+        "maxFileSizeMb": { "type": "integer" },
+        "proPricePkr": { "type": "integer" },
+        "premiumPricePkr": { "type": "integer" },
+        "easypaisaNumber": { "type": "string" },
+        "easypaisaTitle": { "type": "string" },
+        "jazzcashNumber": { "type": "string" },
+        "jazzcashTitle": { "type": "string" },
+        "cardCheckoutUrl": { "type": "string" },
+        "updatedBy": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["freeDailyLimit", "proDailyLimit", "premiumDailyLimit", "maxFileSizeMb", "updatedBy", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted admin role marker document.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string" },
+        "addedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "addedBy", "createdAt"]
+    },
+    "UpgradeRequest": {
+      "title": "UpgradeRequest",
+      "description": "User payment verification request for Pro or Premium via Easypaisa, JazzCash, or Debit Card reference.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "requestedPlan": { "type": "string", "enum": ["PRO", "PREMIUM"] },
+        "paymentMethod": { "type": "string", "enum": ["EASYPAISA", "JAZZCASH", "DEBIT_CARD"] },
+        "amountPkr": { "type": "integer" },
+        "senderAccount": { "type": "string" },
+        "transactionRef": { "type": "string" },
+        "receiptImageBase64": { "type": "string", "description": "Compressed gallery receipt JPEG encoded in base64" },
+        "notes": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"] },
+        "adminNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userName", "userEmail", "requestedPlan", "paymentMethod", "amountPkr", "senderAccount", "transactionRef", "notes", "status", "adminNote", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile and subscription/usage document"
+    },
+    "/users/{userId}/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "User AI chat threads"
+    },
+    "/users/{userId}/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages in a conversation"
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/PlannerTask" },
+      "description": "Daily planner tasks"
+    },
+    "/users/{userId}/reminders/{reminderId}": {
+      "schema": { "$ref": "#/entities/SmartReminder" },
+      "description": "Smart reminders"
+    },
+    "/users/{userId}/library/{itemId}": {
+      "schema": { "$ref": "#/entities/LibraryItem" },
+      "description": "Saved personal library items"
+    },
+    "/users/{userId}/usageRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/UsageRecord" },
+      "description": "Per-feature daily usage analytics"
+    },
+    "/feedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/UserFeedback" },
+      "description": "User feedback and admin triage"
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Admin announcements"
+    },
+    "/app_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/PlanSettings" },
+      "description": "Global configurable plan limits"
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted admin list"
+    },
+    "/upgrade_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/UpgradeRequest" },
+      "description": "Server-verified payment requests for Easypaisa, JazzCash, and Debit Card checkout"
+    }
+  }
+}

@@ -1,0 +1,610 @@
+package com.example.ui.screens
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.AdminPanelSettings
+import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bookmarks
+import androidx.compose.material.icons.rounded.Campaign
+import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.ImageSearch
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PictureAsPdf
+import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material3.Button
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.i18n.LocalAppStrings
+import com.example.model.Announcement
+import com.example.model.PlanSettings
+import com.example.model.PlanTier
+import com.example.model.PlannerTask
+import com.example.model.SmartReminder
+import com.example.model.UiLanguage
+import com.example.model.UiState
+import com.example.model.UpgradeRequest
+import com.example.model.UpgradeRequestStatus
+import com.example.model.UserProfile
+import com.example.ui.components.DashboardModuleCard
+import com.example.ui.components.ErrorBannerCard
+import com.example.ui.components.LanguageSelectorRow
+import com.example.ui.components.LoadingThinkingCard
+import com.example.ui.components.QuotaProgressCard
+import com.example.ui.theme.AmberWarning
+import com.example.ui.theme.CyanAccent
+import com.example.ui.theme.DeepPurple
+import com.example.ui.theme.ElectricBlue
+import com.example.ui.theme.EmeraldSuccess
+
+data class DashboardTile(
+    val title: String,
+    val subtitle: String,
+    val icon: ImageVector,
+    val color: Color,
+    val tag: String,
+    val route: String
+)
+
+object AppRoutes {
+    const val HOME = "home"
+    const val CHAT = "chat"
+    const val STUDIO_HUB = "studio_hub"
+    const val PLANNER_HUB = "planner_hub"
+    const val PROFILE = "profile"
+    const val DOCUMENT_ANALYZER = "document_analyzer"
+    const val PDF_TOOLS = "pdf_tools"
+    const val IMAGE_ANALYZER = "image_analyzer"
+    const val WRITING_STUDIO = "writing_studio"
+    const val TRANSLATOR = "translator"
+    const val VOICE_ASSISTANT = "voice_assistant"
+    const val DAILY_PLANNER = "daily_planner"
+    const val SMART_REMINDERS = "smart_reminders"
+    const val LIBRARY = "library"
+    const val SUBSCRIPTION = "subscription"
+    const val ADMIN = "admin"
+    const val FUTURISTIC_LAB = "futuristic_lab"
+}
+
+@Composable
+fun DashboardScreen(
+    profile: UserProfile?,
+    planSettings: PlanSettings,
+    announcements: List<Announcement>,
+    tasks: List<PlannerTask>,
+    reminders: List<SmartReminder>,
+    myUpgradeRequests: List<UpgradeRequest>,
+    dismissedDecisionKey: String,
+    dailyBriefingState: UiState<String>?,
+    isAdmin: Boolean,
+    uiLanguage: UiLanguage,
+    todayDateKey: String,
+    onSelectLanguage: (UiLanguage) -> Unit,
+    onDismissDecisionBanner: (String) -> Unit,
+    onGenerateDailyBriefing: () -> Unit,
+    onQuickChatPrompt: (String) -> Unit,
+    onNavigate: (String) -> Unit
+) {
+    val strings = LocalAppStrings.current
+    val displayName = profile?.displayName?.ifBlank { "Friend" } ?: "Friend"
+    val tier = PlanTier.fromRaw(profile?.planTier)
+    val limit = when (tier) {
+        PlanTier.FREE -> planSettings.freeDailyLimit
+        PlanTier.PRO -> planSettings.proDailyLimit
+        PlanTier.PREMIUM -> planSettings.premiumDailyLimit
+    }
+    val usedToday = if (profile?.dailyResetDate == todayDateKey) profile.dailyAiCount else 0L
+    val pendingTasksCount = tasks.count { !it.completed }
+    val activeRemindersCount = reminders.count { !it.completed }
+
+    val quickPrompts = listOf(
+        "Study Plan" to "Help me create a focused 3-hour study timetable for today with short breaks.",
+        "Freelance Proposal" to "Write a winning short freelance client proposal that highlights reliability and fast delivery.",
+        "Budget Helper" to "Help me organize a simple monthly household budget and highlight easy savings.",
+        "Urdu Letter" to "Ek formal Urdu darkhwast likh dein jo crisp aur respectful ho."
+    )
+
+    val tiles = listOf(
+        DashboardTile(strings.featAiAssistant, strings.featAiAssistantSub, Icons.Rounded.AutoAwesome, DeepPurple, "tile_ai_chat", AppRoutes.CHAT),
+        DashboardTile("Futuristic AI Lab", "Pro/Premium • Decision Brain, Workflow & Risk Scanner", Icons.Rounded.Bolt, Color(0xFF6D28D9), "tile_futuristic_lab", AppRoutes.FUTURISTIC_LAB),
+        DashboardTile(strings.featDocAnalyzer, strings.featDocAnalyzerSub, Icons.Rounded.Description, ElectricBlue, "tile_doc_analyzer", AppRoutes.DOCUMENT_ANALYZER),
+        DashboardTile(strings.featPdfTools, strings.featPdfToolsSub, Icons.Rounded.PictureAsPdf, Color(0xFFDC2626), "tile_pdf_tools", AppRoutes.PDF_TOOLS),
+        DashboardTile(strings.featImageAnalyzer, strings.featImageAnalyzerSub, Icons.Rounded.ImageSearch, CyanAccent, "tile_image_analyzer", AppRoutes.IMAGE_ANALYZER),
+        DashboardTile(strings.featWritingStudio, strings.featWritingStudioSub, Icons.Rounded.EditNote, Color(0xFF7C3AED), "tile_writing_studio", AppRoutes.WRITING_STUDIO),
+        DashboardTile(strings.featTranslator, strings.featTranslatorSub, Icons.Rounded.Translate, EmeraldSuccess, "tile_translator", AppRoutes.TRANSLATOR),
+        DashboardTile(strings.featVoiceAssistant, strings.featVoiceAssistantSub, Icons.Rounded.Mic, Color(0xFF0284C7), "tile_voice_assistant", AppRoutes.VOICE_ASSISTANT),
+        DashboardTile(strings.featDailyPlanner, strings.featDailyPlannerSub, Icons.Rounded.Checklist, AmberWarning, "tile_daily_planner", AppRoutes.DAILY_PLANNER),
+        DashboardTile(strings.featSmartReminders, strings.featSmartRemindersSub, Icons.Rounded.Alarm, Color(0xFFEA580C), "tile_smart_reminders", AppRoutes.SMART_REMINDERS),
+        DashboardTile(strings.featSavedHistory, strings.featSavedHistorySub, Icons.Rounded.Bookmarks, Color(0xFF0D9488), "tile_saved_history", AppRoutes.LIBRARY),
+        DashboardTile(strings.featProfile, strings.featProfileSub, Icons.Rounded.Person, Color(0xFF475569), "tile_profile", AppRoutes.PROFILE)
+    )
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val columns = when {
+            maxWidth >= 900.dp -> 3
+            maxWidth >= 560.dp -> 2
+            else -> 2
+        }
+
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .widthIn(max = 1100.dp)
+                .align(Alignment.TopCenter),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "${strings.goodGreeting}, $displayName",
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = strings.tagline,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier
+                            .clickable { onNavigate(AppRoutes.SUBSCRIPTION) }
+                            .testTag("plan_badge_button")
+                    ) {
+                        Text(
+                            text = tier.displayName,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+
+            item {
+                LanguageSelectorRow(
+                    selected = uiLanguage,
+                    onSelect = onSelectLanguage
+                )
+            }
+
+            val latestDecision = myUpgradeRequests.firstOrNull {
+                it.status == UpgradeRequestStatus.APPROVED.name || it.status == UpgradeRequestStatus.REJECTED.name
+            }
+            val decisionKey = latestDecision?.let { "${it.id}_${it.status}_${it.adminNote}" } ?: ""
+            if (latestDecision != null && decisionKey.isNotBlank() && decisionKey != dismissedDecisionKey) {
+                val approved = latestDecision.status == UpgradeRequestStatus.APPROVED.name
+                item {
+                    Surface(
+                        shape = MaterialTheme.shapes.large,
+                        color = if (approved) EmeraldSuccess.copy(alpha = 0.14f) else MaterialTheme.colorScheme.errorContainer,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("dashboard_payment_decision_banner")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(
+                                        imageVector = if (approved) Icons.Rounded.CheckCircle else Icons.Rounded.NotificationsActive,
+                                        contentDescription = null,
+                                        tint = if (approved) EmeraldSuccess else MaterialTheme.colorScheme.error
+                                    )
+                                    Text(
+                                        text = if (approved) {
+                                            "Plan Approved: ${latestDecision.requestedPlan} Active!"
+                                        } else {
+                                            "Receipt Rejected (${latestDecision.requestedPlan})"
+                                        },
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (approved) EmeraldSuccess else MaterialTheme.colorScheme.onErrorContainer
+                                    )
+                                }
+                                IconButton(onClick = { onDismissDecisionBanner(decisionKey) }) {
+                                    Icon(
+                                        Icons.Rounded.Close,
+                                        contentDescription = "Dismiss message",
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = if (approved) {
+                                    "Admin Message: ${latestDecision.adminNote.ifBlank { "Your payment receipt is verified!" }}"
+                                } else {
+                                    "Reason: ${latestDecision.adminNote.ifBlank { "Please resubmit a clearer receipt." }}"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (approved) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onErrorContainer
+                            )
+                            if (!approved) {
+                                TextButton(onClick = { onNavigate(AppRoutes.SUBSCRIPTION) }) {
+                                    Text("Upload New Receipt")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (isAdmin) {
+                item {
+                    ElevatedCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("dashboard_admin_button")
+                            .clickable { onNavigate(AppRoutes.ADMIN) },
+                        shape = MaterialTheme.shapes.large,
+                        colors = CardDefaults.elevatedCardColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(Brush.linearGradient(listOf(DeepPurple, ElectricBlue))),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AdminPanelSettings,
+                                    contentDescription = "Admin Panel",
+                                    tint = Color.White
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = strings.adminDashboard,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                                Text(
+                                    text = "Full control: Users, Quotas, Feedback, Announcements & Roles",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                contentDescription = "Open Admin Panel",
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                    }
+                }
+            }
+
+            item {
+                ElevatedCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("hero_ask_card")
+                        .clickable { onNavigate(AppRoutes.CHAT) },
+                    shape = MaterialTheme.shapes.large,
+                    elevation = CardDefaults.elevatedCardElevation(defaultElevation = 4.dp)
+                ) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Image(
+                            painter = painterResource(id = R.drawable.img_hero_banner),
+                            contentDescription = "SamajhAI Hero Banner",
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(152.dp),
+                            contentScale = ContentScale.Crop
+                        )
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(
+                                            Color(0xD91A0B3B),
+                                            Color(0x992563EB),
+                                            Color(0x33000000)
+                                        )
+                                    )
+                                )
+                        )
+                        Column(
+                            modifier = Modifier
+                                .padding(18.dp)
+                                .align(Alignment.CenterStart),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    text = strings.appName,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Text(
+                                text = strings.quickAskHint,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Color.White.copy(alpha = 0.92f)
+                            )
+                            Surface(
+                                shape = CircleShape,
+                                color = Color.White.copy(alpha = 0.18f)
+                            ) {
+                                Text(
+                                    text = strings.featAiAssistant,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    quickPrompts.forEach { (chipLabel, fullPrompt) ->
+                        FilterChip(
+                            selected = false,
+                            onClick = { onQuickChatPrompt(fullPrompt) },
+                            label = { Text(chipLabel) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.AutoAwesome,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        )
+                    }
+                }
+            }
+
+            item {
+                QuotaProgressCard(
+                    used = usedToday,
+                    limit = limit,
+                    planName = tier.displayName,
+                    onUpgradeClick = { onNavigate(AppRoutes.SUBSCRIPTION) }
+                )
+            }
+
+            item {
+                ElevatedCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.WbSunny,
+                                    contentDescription = null,
+                                    tint = AmberWarning
+                                )
+                                Column {
+                                    Text(
+                                        "Smart AI Daily Briefing",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        "$pendingTasksCount pending tasks • $activeRemindersCount active reminders",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            Button(
+                                onClick = onGenerateDailyBriefing,
+                                enabled = dailyBriefingState !is UiState.Loading,
+                                modifier = Modifier.testTag("generate_daily_briefing_button")
+                            ) {
+                                Text(if (dailyBriefingState is UiState.Success) "Refresh" else "Brief Me")
+                            }
+                        }
+
+                        when (dailyBriefingState) {
+                            is UiState.Loading -> LoadingThinkingCard("Building your personalized daily plan...")
+                            is UiState.Error -> ErrorBannerCard(message = dailyBriefingState.message)
+                            is UiState.Success -> Surface(
+                                shape = MaterialTheme.shapes.medium,
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = dailyBriefingState.data,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.padding(12.dp)
+                                )
+                            }
+                            null -> Unit
+                        }
+                    }
+                }
+            }
+
+            if (announcements.isNotEmpty()) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = strings.announcementsTitle,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        announcements.take(2).forEach { ann ->
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = MaterialTheme.shapes.medium,
+                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(14.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalAlignment = Alignment.Top
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Campaign,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.secondary
+                                    )
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            text = ann.title,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Text(
+                                            text = ann.body,
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                Text(
+                    text = strings.allFeaturesTitle,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            val rows = tiles.chunked(columns)
+            items(rows.size) { rowIndex ->
+                val rowItems = rows[rowIndex]
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    rowItems.forEach { tile ->
+                        DashboardModuleCard(
+                            title = tile.title,
+                            subtitle = tile.subtitle,
+                            icon = tile.icon,
+                            accentColor = tile.color,
+                            tag = tile.tag,
+                            onClick = { onNavigate(tile.route) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    repeat(columns - rowItems.size) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+
+            item { Spacer(Modifier.height(16.dp)) }
+        }
+    }
+}

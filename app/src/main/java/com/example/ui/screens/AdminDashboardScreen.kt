@@ -1,0 +1,1363 @@
+package com.example.ui.screens
+
+import android.content.Intent
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Email
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.PersonAdd
+import androidx.compose.material.icons.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.i18n.LocalAppStrings
+import com.example.model.AdminRecord
+import com.example.model.Announcement
+import com.example.model.FeedbackCategory
+import com.example.model.FeedbackStatus
+import com.example.model.PaymentMethod
+import com.example.model.PlanSettings
+import com.example.model.PlanTier
+import com.example.model.UiState
+import com.example.model.UpgradeRequest
+import com.example.model.UpgradeRequestStatus
+import com.example.model.UserFeedback
+import com.example.model.UserProfile
+import com.example.ui.components.ConfirmDangerDialog
+import com.example.ui.components.ErrorBannerCard
+import com.example.ui.components.LoadingThinkingCard
+import com.example.ui.components.SamajhSubTopBar
+import com.example.ui.theme.AmberWarning
+import com.example.ui.theme.EmeraldSuccess
+import com.example.utils.DocumentProcessor
+
+@Composable
+fun AdminDashboardScreen(
+    isAdmin: Boolean,
+    isMasterAdmin: Boolean,
+    currentUserId: String,
+    todayDateKey: String,
+    usersState: UiState<List<UserProfile>>,
+    feedbackState: UiState<List<UserFeedback>>,
+    announcementsState: UiState<List<Announcement>>,
+    adminRecordsState: UiState<List<AdminRecord>>,
+    upgradeRequestsState: UiState<List<UpgradeRequest>>,
+    planSettings: PlanSettings,
+    onBack: () -> Unit,
+    onUpdateUserPlan: (String, PlanTier) -> Unit,
+    onResetUserQuota: (String) -> Unit,
+    onDeleteUser: (String) -> Unit,
+    onUpdateFeedbackStatus: (String, FeedbackStatus) -> Unit,
+    onApproveUpgrade: (UserFeedback, PlanTier) -> Unit,
+    onDeleteFeedback: (String) -> Unit,
+    onReviewPaymentRequest: (UpgradeRequest, Boolean, String) -> Unit,
+    onDeletePaymentRequest: (String) -> Unit,
+    onCreateAnnouncement: (String, String) -> Unit,
+    onToggleAnnouncement: (Announcement) -> Unit,
+    onDeleteAnnouncement: (String) -> Unit,
+    onSavePlanSettings: (
+        free: Long,
+        pro: Long,
+        premium: Long,
+        maxMb: Long,
+        proPricePkr: Long,
+        premiumPricePkr: Long,
+        easypaisaNumber: String,
+        easypaisaTitle: String,
+        jazzcashNumber: String,
+        jazzcashTitle: String,
+        cardCheckoutUrl: String
+    ) -> Unit,
+    onGrantAdmin: (String, String) -> Unit,
+    onRevokeAdmin: (String) -> Unit,
+    showBackButton: Boolean = true
+) {
+    val strings = LocalAppStrings.current
+    var selectedTab by remember { mutableIntStateOf(0) }
+
+    val allRequests = (upgradeRequestsState as? UiState.Success)?.data ?: emptyList()
+    val pendingReceipts = allRequests.filter { it.status == UpgradeRequestStatus.PENDING.name }
+    val pendingPaymentsCount = pendingReceipts.size
+
+    var receiptToApprove by remember { mutableStateOf<UpgradeRequest?>(null) }
+    var receiptToReject by remember { mutableStateOf<UpgradeRequest?>(null) }
+    var zoomReceiptBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var selectedUserForReceipts by remember { mutableStateOf<UserProfile?>(null) }
+
+    Scaffold(
+        topBar = {
+            if (showBackButton) {
+                SamajhSubTopBar(
+                    title = strings.adminDashboard,
+                    subtitle = if (isMasterAdmin) "Master Admin Control (Full Privileges)" else "Verified Admin Console",
+                    onBack = onBack
+                )
+            }
+        }
+    ) { innerPadding ->
+        if (!isAdmin) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                ErrorBannerCard(
+                    message = "Access denied. Admin privileges verified via Firestore security rules are required."
+                )
+            }
+            return@Scaffold
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
+            if (pendingPaymentsCount > 0) {
+                val latestPending = pendingReceipts.first()
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { selectedTab = 2 }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.NotificationsActive,
+                            contentDescription = "New payment receipt",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "$pendingPaymentsCount New Receipt(s) Waiting for Verification",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "${latestPending.userName} (${latestPending.userEmail.ifBlank { latestPending.userId }}) selected ${latestPending.requestedPlan} plan",
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        TextButton(onClick = { selectedTab = 2 }) {
+                            Text("Verify")
+                        }
+                    }
+                }
+            }
+
+            ScrollableTabRow(selectedTabIndex = selectedTab, edgePadding = 12.dp) {
+                Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Analytics") })
+                Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Users") })
+                Tab(
+                    selected = selectedTab == 2,
+                    onClick = { selectedTab = 2 },
+                    text = {
+                        Text(if (pendingPaymentsCount > 0) "Receipts ($pendingPaymentsCount)" else "Receipts")
+                    }
+                )
+                Tab(selected = selectedTab == 3, onClick = { selectedTab = 3 }, text = { Text("Feedback") })
+                Tab(selected = selectedTab == 4, onClick = { selectedTab = 4 }, text = { Text("Config") })
+            }
+
+            when (selectedTab) {
+                0 -> AdminAnalyticsTab(
+                    todayDateKey = todayDateKey,
+                    usersState = usersState,
+                    feedbackState = feedbackState,
+                    upgradeRequestsState = upgradeRequestsState,
+                    announcementsState = announcementsState,
+                    planSettings = planSettings
+                )
+                1 -> AdminUsersTab(
+                    currentUserId = currentUserId,
+                    todayDateKey = todayDateKey,
+                    usersState = usersState,
+                    allRequests = allRequests,
+                    onUpdateUserPlan = onUpdateUserPlan,
+                    onResetUserQuota = onResetUserQuota,
+                    onDeleteUser = onDeleteUser,
+                    onOpenUserReceipts = { user -> selectedUserForReceipts = user }
+                )
+                2 -> AdminPaymentsTab(
+                    requestsState = upgradeRequestsState,
+                    onApproveClick = { req -> receiptToApprove = req },
+                    onRejectClick = { req -> receiptToReject = req },
+                    onZoomReceipt = { bmp -> zoomReceiptBitmap = bmp },
+                    onDeleteRequest = onDeletePaymentRequest
+                )
+                3 -> AdminFeedbackTab(
+                    feedbackState = feedbackState,
+                    onUpdateStatus = onUpdateFeedbackStatus,
+                    onApproveUpgrade = onApproveUpgrade,
+                    onDeleteFeedback = onDeleteFeedback
+                )
+                4 -> AdminConfigTab(
+                    isMasterAdmin = isMasterAdmin,
+                    announcementsState = announcementsState,
+                    adminRecordsState = adminRecordsState,
+                    planSettings = planSettings,
+                    onCreateAnnouncement = onCreateAnnouncement,
+                    onToggleAnnouncement = onToggleAnnouncement,
+                    onDeleteAnnouncement = onDeleteAnnouncement,
+                    onSavePlanSettings = onSavePlanSettings,
+                    onGrantAdmin = onGrantAdmin,
+                    onRevokeAdmin = onRevokeAdmin
+                )
+            }
+        }
+    }
+
+    // Per-User Receipts Sheet / Dialog opened from any user card in Users Tab
+    selectedUserForReceipts?.let { targetUser ->
+        val targetUid = targetUser.userId.ifBlank { targetUser.id }
+        val userReceipts = allRequests.filter { it.userId == targetUid }
+        AlertDialog(
+            onDismissRequest = { selectedUserForReceipts = null },
+            title = {
+                Column {
+                    Text(
+                        "${targetUser.displayName.ifBlank { "User" }}'s Receipts",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        targetUser.email.ifBlank { targetUid },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                }
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 460.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (userReceipts.isEmpty()) {
+                        Text(
+                            "This user has not uploaded any payment receipts yet.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        userReceipts.forEach { req ->
+                            AdminReceiptCard(
+                                req = req,
+                                onApproveClick = { receiptToApprove = req },
+                                onRejectClick = { receiptToReject = req },
+                                onZoomReceipt = { bmp -> zoomReceiptBitmap = bmp },
+                                onDeleteRequest = { onDeletePaymentRequest(req.id) }
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = { selectedUserForReceipts = null }) { Text("Close") }
+            }
+        )
+    }
+
+    // Approve Receipt Dialog (Confirms activating Pro/Premium + sends confirmation message to user)
+    receiptToApprove?.let { req ->
+        var approvalMessage by remember(req.id) {
+            mutableStateOf("Verified! Your ${req.requestedPlan} plan is now active.")
+        }
+        AlertDialog(
+            onDismissRequest = { receiptToApprove = null },
+            title = { Text("Approve ${req.requestedPlan} Plan?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "User: ${req.userName} (${req.userEmail.ifBlank { req.userId }})",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "Approving will immediately upgrade this user to ${req.requestedPlan} and send your message below.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    OutlinedTextField(
+                        value = approvalMessage,
+                        onValueChange = { approvalMessage = it },
+                        label = { Text("Approval Message to User") },
+                        minLines = 2,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("admin_approve_message_input")
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onReviewPaymentRequest(req, true, approvalMessage)
+                        receiptToApprove = null
+                    },
+                    modifier = Modifier.testTag("confirm_approve_receipt_button")
+                ) {
+                    Text("Approve & Send")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { receiptToApprove = null }) { Text("Cancel") }
+            }
+        )
+    }
+
+    // Reject Receipt Dialog (Admin MUST type a Rejection Reason, then Send to user)
+    receiptToReject?.let { req ->
+        var rejectionReason by remember(req.id) { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { receiptToReject = null },
+            title = { Text("Reject ${req.requestedPlan} Receipt") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "User: ${req.userName} (${req.userEmail.ifBlank { req.userId }})",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "Type the reason for rejection below. This exact message will be shown to the user.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    OutlinedTextField(
+                        value = rejectionReason,
+                        onValueChange = { rejectionReason = it },
+                        label = { Text("Rejection Reason (Required)") },
+                        placeholder = { Text("e.g., Receipt is blurry, wrong amount, or TID not found") },
+                        minLines = 3,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("admin_rejection_reason_input")
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onReviewPaymentRequest(req, false, rejectionReason)
+                        receiptToReject = null
+                    },
+                    enabled = rejectionReason.isNotBlank(),
+                    modifier = Modifier.testTag("confirm_reject_receipt_button")
+                ) {
+                    Text("Send Rejection")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { receiptToReject = null }) { Text("Cancel") }
+            }
+        )
+    }
+
+    zoomReceiptBitmap?.let { bmp ->
+        AlertDialog(
+            onDismissRequest = { zoomReceiptBitmap = null },
+            title = { Text("Uploaded Payment Receipt") },
+            text = {
+                Image(
+                    bitmap = bmp.asImageBitmap(),
+                    contentDescription = "Zoomed payment receipt",
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(380.dp)
+                        .clip(RoundedCornerShape(10.dp)),
+                    contentScale = ContentScale.Fit
+                )
+            },
+            confirmButton = {
+                Button(onClick = { zoomReceiptBitmap = null }) { Text("Close") }
+            }
+        )
+    }
+}
+
+@Composable
+private fun AdminAnalyticsTab(
+    todayDateKey: String,
+    usersState: UiState<List<UserProfile>>,
+    feedbackState: UiState<List<UserFeedback>>,
+    upgradeRequestsState: UiState<List<UpgradeRequest>>,
+    announcementsState: UiState<List<Announcement>>,
+    planSettings: PlanSettings
+) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+
+    LazyColumn(
+        modifier = Modifier.widthIn(max = 900.dp),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        when (usersState) {
+            is UiState.Loading -> item { LoadingThinkingCard("Loading analytics...") }
+            is UiState.Error -> item { ErrorBannerCard(usersState.message) }
+            is UiState.Success -> {
+                val users = usersState.data
+                val totalAi = users.sumOf { it.totalAiCount }
+                val activeToday = users.count { it.dailyResetDate == todayDateKey && it.dailyAiCount > 0L }
+                val todayAiCalls = users.filter { it.dailyResetDate == todayDateKey }.sumOf { it.dailyAiCount }
+                val freeCount = users.count { it.planTier == PlanTier.FREE.name }
+                val proCount = users.count { it.planTier == PlanTier.PRO.name }
+                val premiumCount = users.count { it.planTier == PlanTier.PREMIUM.name }
+                val feedbackList = (feedbackState as? UiState.Success)?.data ?: emptyList()
+                val openFeedback = feedbackList.count { it.status == FeedbackStatus.OPEN.name }
+                val requests = (upgradeRequestsState as? UiState.Success)?.data ?: emptyList()
+                val pendingPayments = requests.count { it.status == UpgradeRequestStatus.PENDING.name }
+                val approvedRevenuePkr = requests
+                    .filter { it.status == UpgradeRequestStatus.APPROVED.name }
+                    .sumOf { it.amountPkr }
+                val activeAnnouncements = (announcementsState as? UiState.Success)?.data?.count { it.active } ?: 0
+
+                item {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        AdminMetricCard("Total Users", "${users.size}", Modifier.weight(1f))
+                        AdminMetricCard("Active Today", "$activeToday", Modifier.weight(1f))
+                    }
+                }
+                item {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        AdminMetricCard("Total AI Calls", "$totalAi", Modifier.weight(1f))
+                        AdminMetricCard("Calls Today", "$todayAiCalls", Modifier.weight(1f))
+                    }
+                }
+                item {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        AdminMetricCard("Pending Payments", "$pendingPayments", Modifier.weight(1f))
+                        AdminMetricCard("Verified PKR", "PKR $approvedRevenuePkr", Modifier.weight(1f))
+                    }
+                }
+                item {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        AdminMetricCard("Free / Pro / Prem", "$freeCount / $proCount / $premiumCount", Modifier.weight(1f))
+                        AdminMetricCard("Open Feedback", "$openFeedback", Modifier.weight(1f))
+                    }
+                }
+                item {
+                    val langGroups = users.groupBy { it.uiLanguage }
+                    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("User Language & Quota Snapshot", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            langGroups.forEach { (lang, list) ->
+                                Text("$lang: ${list.size} users", style = MaterialTheme.typography.bodySmall)
+                            }
+                            Text(
+                                "Active announcements: $activeAnnouncements • Quotas: ${planSettings.freeDailyLimit} / ${planSettings.proDailyLimit} / ${planSettings.premiumDailyLimit} per day",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                val emails = users.mapNotNull { it.email.takeIf { e -> e.isNotBlank() } }.distinct().joinToString("\n")
+                                clipboard.setText(AnnotatedString(emails))
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Rounded.Email, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Copy User Emails")
+                        }
+                        Button(
+                            onClick = {
+                                val report = buildString {
+                                    appendLine("SamajhAI Admin Report ($todayDateKey)")
+                                    appendLine("Total Users: ${users.size} (Active Today: $activeToday)")
+                                    appendLine("Total AI Requests: $totalAi (Today: $todayAiCalls)")
+                                    appendLine("Plans -> Free: $freeCount | Pro: $proCount | Premium: $premiumCount")
+                                    appendLine("Payments -> Pending: $pendingPayments | Approved PKR: $approvedRevenuePkr")
+                                    appendLine("User Emails:")
+                                    users.forEach { appendLine("- ${it.displayName} <${it.email}> [${it.planTier}]") }
+                                }
+                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_SUBJECT, "SamajhAI Admin Report - $todayDateKey")
+                                    putExtra(Intent.EXTRA_TEXT, report)
+                                }
+                                context.startActivity(Intent.createChooser(shareIntent, "Share Admin Report"))
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Share Report")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdminMetricCard(label: String, value: String, modifier: Modifier = Modifier) {
+    ElevatedCard(modifier = modifier, shape = MaterialTheme.shapes.medium) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun AdminUsersTab(
+    currentUserId: String,
+    todayDateKey: String,
+    usersState: UiState<List<UserProfile>>,
+    allRequests: List<UpgradeRequest>,
+    onUpdateUserPlan: (String, PlanTier) -> Unit,
+    onResetUserQuota: (String) -> Unit,
+    onDeleteUser: (String) -> Unit,
+    onOpenUserReceipts: (UserProfile) -> Unit
+) {
+    val clipboard = LocalClipboardManager.current
+    var searchQuery by remember { mutableStateOf("") }
+    var tierFilter by remember { mutableStateOf<PlanTier?>(null) }
+    var userToDelete by remember { mutableStateOf<UserProfile?>(null) }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = { Text("Search users by email, name, or UID...") },
+                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("admin_user_search")
+            )
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChip(
+                    selected = tierFilter == null,
+                    onClick = { tierFilter = null },
+                    label = { Text("All Plans") }
+                )
+                PlanTier.entries.forEach { tier ->
+                    FilterChip(
+                        selected = tierFilter == tier,
+                        onClick = { tierFilter = tier },
+                        label = { Text(tier.displayName) }
+                    )
+                }
+            }
+        }
+
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            when (usersState) {
+                is UiState.Loading -> item { LoadingThinkingCard("Loading users...") }
+                is UiState.Error -> item { ErrorBannerCard(usersState.message) }
+                is UiState.Success -> {
+                    val filtered = usersState.data.filter { u ->
+                        val q = searchQuery.trim().lowercase()
+                        val matchesQuery = q.isEmpty() ||
+                            u.displayName.lowercase().contains(q) ||
+                            u.email.lowercase().contains(q) ||
+                            u.userId.lowercase().contains(q)
+                        val matchesTier = tierFilter == null || u.planTier == tierFilter?.name
+                        matchesQuery && matchesTier
+                    }
+                    if (filtered.isEmpty()) {
+                        item {
+                            Text(
+                                "No matching users found.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    } else {
+                        items(filtered, key = { it.userId.ifBlank { it.id } }) { user ->
+                            val uid = user.userId.ifBlank { user.id }
+                            val usedToday = if (user.dailyResetDate == todayDateKey) user.dailyAiCount else 0L
+                            val displayEmail = user.email.ifBlank { "No email recorded" }
+                            val userReceipts = allRequests.filter { it.userId == uid }
+                            val pendingUserReceipts = userReceipts.count { it.status == UpgradeRequestStatus.PENDING.name }
+                            ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                user.displayName.ifBlank { "SamajhAI User" },
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Icon(
+                                                    Icons.Rounded.Email,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(14.dp),
+                                                    tint = MaterialTheme.colorScheme.secondary
+                                                )
+                                                Text(
+                                                    displayEmail,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.secondary,
+                                                    fontWeight = FontWeight.Medium,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                            Text(
+                                                "Today: $usedToday • Total: ${user.totalAiCount} • Lang: ${user.uiLanguage}",
+                                                style = MaterialTheme.typography.bodySmall
+                                            )
+                                            Text(
+                                                "UID: $uid",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Row {
+                                            if (user.email.isNotBlank()) {
+                                                IconButton(onClick = { clipboard.setText(AnnotatedString(user.email)) }) {
+                                                    Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy user email")
+                                                }
+                                            }
+                                            IconButton(onClick = { onResetUserQuota(uid) }) {
+                                                Icon(Icons.Rounded.Refresh, contentDescription = "Reset today's quota")
+                                            }
+                                            if (uid != currentUserId) {
+                                                IconButton(onClick = { userToDelete = user }) {
+                                                    Icon(
+                                                        Icons.Rounded.DeleteOutline,
+                                                        contentDescription = "Remove user profile",
+                                                        tint = MaterialTheme.colorScheme.error
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            PlanTier.entries.forEach { tier ->
+                                                FilterChip(
+                                                    selected = user.planTier == tier.name,
+                                                    onClick = { onUpdateUserPlan(uid, tier) },
+                                                    label = { Text(tier.displayName) }
+                                                )
+                                            }
+                                        }
+                                        OutlinedButton(
+                                            onClick = { onOpenUserReceipts(user) },
+                                            modifier = Modifier.testTag("user_receipts_button_$uid")
+                                        ) {
+                                            Icon(Icons.Rounded.ReceiptLong, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text(
+                                                if (pendingUserReceipts > 0) "Receipts (${userReceipts.size} • $pendingUserReceipts new)"
+                                                else "Receipts (${userReceipts.size})"
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    userToDelete?.let { target ->
+        val uid = target.userId.ifBlank { target.id }
+        ConfirmDangerDialog(
+            title = "Remove User Profile?",
+            message = "Remove Firestore profile for ${target.email.ifBlank { uid }}? They will revert to a clean Free profile if they sign in again.",
+            confirmText = "Remove",
+            onConfirm = {
+                onDeleteUser(uid)
+                userToDelete = null
+            },
+            onDismiss = { userToDelete = null }
+        )
+    }
+}
+
+@Composable
+private fun AdminPaymentsTab(
+    requestsState: UiState<List<UpgradeRequest>>,
+    onApproveClick: (UpgradeRequest) -> Unit,
+    onRejectClick: (UpgradeRequest) -> Unit,
+    onZoomReceipt: (Bitmap) -> Unit,
+    onDeleteRequest: (String) -> Unit
+) {
+    var viewMode by remember { mutableIntStateOf(0) } // 0 = All / Queue, 1 = Grouped By User
+    var statusFilter by remember { mutableStateOf<UpgradeRequestStatus?>(null) }
+    var selectedUserUidInTab by remember { mutableStateOf<String?>(null) }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(
+                selected = viewMode == 0,
+                onClick = { viewMode = 0; selectedUserUidInTab = null },
+                label = { Text("All Receipts") }
+            )
+            FilterChip(
+                selected = viewMode == 1,
+                onClick = { viewMode = 1 },
+                label = { Text("By User Folders") }
+            )
+            if (viewMode == 0) {
+                FilterChip(
+                    selected = statusFilter == null,
+                    onClick = { statusFilter = null },
+                    label = { Text("All") }
+                )
+                UpgradeRequestStatus.entries.forEach { st ->
+                    FilterChip(
+                        selected = statusFilter == st,
+                        onClick = { statusFilter = st },
+                        label = { Text(st.label) }
+                    )
+                }
+            }
+        }
+
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            when (requestsState) {
+                is UiState.Loading -> item { LoadingThinkingCard("Loading user receipts...") }
+                is UiState.Error -> item { ErrorBannerCard(requestsState.message) }
+                is UiState.Success -> {
+                    val all = requestsState.data
+                    if (all.isEmpty()) {
+                        item {
+                            Text(
+                                "No payment receipts uploaded yet.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    } else if (viewMode == 1) {
+                        val grouped = all.groupBy { it.userId }.entries.toList()
+                        items(grouped, key = { it.key }) { (uid, list) ->
+                            val first = list.first()
+                            val pendingCount = list.count { it.status == UpgradeRequestStatus.PENDING.name }
+                            val isExpanded = selectedUserUidInTab == uid
+                            ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                selectedUserUidInTab = if (isExpanded) null else uid
+                                            },
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                "${first.userName.ifBlank { "User" }} (${list.size} receipts)",
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            Text(
+                                                first.userEmail.ifBlank { uid },
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.secondary
+                                            )
+                                        }
+                                        Text(
+                                            if (pendingCount > 0) "$pendingCount Pending" else "Reviewed",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = if (pendingCount > 0) AmberWarning else EmeraldSuccess,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                    if (isExpanded) {
+                                        list.forEach { req ->
+                                            AdminReceiptCard(
+                                                req = req,
+                                                onApproveClick = { onApproveClick(req) },
+                                                onRejectClick = { onRejectClick(req) },
+                                                onZoomReceipt = onZoomReceipt,
+                                                onDeleteRequest = { onDeleteRequest(req.id) }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        val itemsList = all.filter { statusFilter == null || it.status == statusFilter?.name }
+                        if (itemsList.isEmpty()) {
+                            item {
+                                Text(
+                                    "No receipts match this filter.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        } else {
+                            items(itemsList, key = { it.id }) { req ->
+                                AdminReceiptCard(
+                                    req = req,
+                                    onApproveClick = { onApproveClick(req) },
+                                    onRejectClick = { onRejectClick(req) },
+                                    onZoomReceipt = onZoomReceipt,
+                                    onDeleteRequest = { onDeleteRequest(req.id) }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdminReceiptCard(
+    req: UpgradeRequest,
+    onApproveClick: () -> Unit,
+    onRejectClick: () -> Unit,
+    onZoomReceipt: (Bitmap) -> Unit,
+    onDeleteRequest: () -> Unit
+) {
+    val status = UpgradeRequestStatus.fromRaw(req.status)
+    val method = PaymentMethod.fromRaw(req.paymentMethod)
+    val statusColor = when (status) {
+        UpgradeRequestStatus.APPROVED -> EmeraldSuccess
+        UpgradeRequestStatus.REJECTED -> MaterialTheme.colorScheme.error
+        UpgradeRequestStatus.PENDING -> AmberWarning
+    }
+    val receiptBitmap = remember(req.receiptImageBase64) {
+        DocumentProcessor.decodeBase64Bitmap(req.receiptImageBase64)
+    }
+    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "Selected Plan: ${req.requestedPlan} • PKR ${req.amountPkr}",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        status.label,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = statusColor,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    IconButton(onClick = onDeleteRequest) {
+                        Icon(
+                            Icons.Rounded.DeleteOutline,
+                            contentDescription = "Delete receipt",
+                            tint = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            }
+            Text(
+                "User: ${req.userName} (${req.userEmail.ifBlank { req.userId }})",
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Medium
+            )
+            Text(
+                "Method: ${method.label} • Sender: ${req.senderAccount.ifBlank { req.userName }}",
+                style = MaterialTheme.typography.bodySmall
+            )
+            if (req.transactionRef.isNotBlank()) {
+                Text(
+                    "Transaction Ref / TID: ${req.transactionRef}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.secondary,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            if (receiptBitmap != null) {
+                Image(
+                    bitmap = receiptBitmap.asImageBitmap(),
+                    contentDescription = "User uploaded payment receipt",
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(170.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { onZoomReceipt(receiptBitmap) },
+                    contentScale = ContentScale.Crop
+                )
+                Text(
+                    "Tap receipt screenshot to zoom full size",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (req.notes.isNotBlank()) {
+                Text("User Message: ${req.notes}", style = MaterialTheme.typography.bodySmall)
+            }
+            if (req.adminNote.isNotBlank()) {
+                Text(
+                    text = if (status == UpgradeRequestStatus.REJECTED) "Rejection Reason Sent: ${req.adminNote}" else "Admin Message Sent: ${req.adminNote}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = statusColor,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Button(
+                    onClick = onApproveClick,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("admin_approve_btn_${req.id}")
+                ) {
+                    Icon(Icons.Rounded.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Approve")
+                }
+                OutlinedButton(
+                    onClick = onRejectClick,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("admin_reject_btn_${req.id}")
+                ) {
+                    Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Reject")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdminFeedbackTab(
+    feedbackState: UiState<List<UserFeedback>>,
+    onUpdateStatus: (String, FeedbackStatus) -> Unit,
+    onApproveUpgrade: (UserFeedback, PlanTier) -> Unit,
+    onDeleteFeedback: (String) -> Unit
+) {
+    var statusFilter by remember { mutableStateOf<FeedbackStatus?>(null) }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(
+                selected = statusFilter == null,
+                onClick = { statusFilter = null },
+                label = { Text("All") }
+            )
+            FeedbackStatus.entries.forEach { st ->
+                FilterChip(
+                    selected = statusFilter == st,
+                    onClick = { statusFilter = st },
+                    label = { Text(st.label) }
+                )
+            }
+        }
+
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            when (feedbackState) {
+                is UiState.Loading -> item { LoadingThinkingCard("Loading feedback...") }
+                is UiState.Error -> item { ErrorBannerCard(feedbackState.message) }
+                is UiState.Success -> {
+                    val itemsList = feedbackState.data.filter { statusFilter == null || it.status == statusFilter?.name }
+                    if (itemsList.isEmpty()) {
+                        item {
+                            Text(
+                                "No feedback items in this filter.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    } else {
+                        items(itemsList, key = { it.id }) { fb ->
+                            ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            "${FeedbackCategory.fromRaw(fb.category).label} • ${fb.rating}★",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.secondary
+                                        )
+                                        IconButton(onClick = { onDeleteFeedback(fb.id) }) {
+                                            Icon(
+                                                Icons.Rounded.DeleteOutline,
+                                                contentDescription = "Delete feedback",
+                                                tint = MaterialTheme.colorScheme.error
+                                            )
+                                        }
+                                    }
+                                    Text(fb.message, style = MaterialTheme.typography.bodyMedium)
+                                    Text(
+                                        "${fb.userEmail} (${fb.userId})",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+
+                                    if (fb.category == FeedbackCategory.UPGRADE_REQUEST.name && fb.status != FeedbackStatus.RESOLVED.name) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            OutlinedButton(
+                                                onClick = { onApproveUpgrade(fb, PlanTier.PRO) }
+                                            ) { Text("Grant Pro") }
+                                            Button(
+                                                onClick = { onApproveUpgrade(fb, PlanTier.PREMIUM) }
+                                            ) { Text("Grant Premium") }
+                                        }
+                                    }
+
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        FeedbackStatus.entries.forEach { st ->
+                                            FilterChip(
+                                                selected = fb.status == st.name,
+                                                onClick = { onUpdateStatus(fb.id, st) },
+                                                label = { Text(st.label) }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdminConfigTab(
+    isMasterAdmin: Boolean,
+    announcementsState: UiState<List<Announcement>>,
+    adminRecordsState: UiState<List<AdminRecord>>,
+    planSettings: PlanSettings,
+    onCreateAnnouncement: (String, String) -> Unit,
+    onToggleAnnouncement: (Announcement) -> Unit,
+    onDeleteAnnouncement: (String) -> Unit,
+    onSavePlanSettings: (
+        free: Long,
+        pro: Long,
+        premium: Long,
+        maxMb: Long,
+        proPricePkr: Long,
+        premiumPricePkr: Long,
+        easypaisaNumber: String,
+        easypaisaTitle: String,
+        jazzcashNumber: String,
+        jazzcashTitle: String,
+        cardCheckoutUrl: String
+    ) -> Unit,
+    onGrantAdmin: (String, String) -> Unit,
+    onRevokeAdmin: (String) -> Unit
+) {
+    var freeLimit by remember(planSettings) { mutableStateOf(planSettings.freeDailyLimit.toString()) }
+    var proLimit by remember(planSettings) { mutableStateOf(planSettings.proDailyLimit.toString()) }
+    var premiumLimit by remember(planSettings) { mutableStateOf(planSettings.premiumDailyLimit.toString()) }
+    var maxMb by remember(planSettings) { mutableStateOf(planSettings.maxFileSizeMb.toString()) }
+
+    var proPricePkr by remember(planSettings) { mutableStateOf(planSettings.proPricePkr.toString()) }
+    var premiumPricePkr by remember(planSettings) { mutableStateOf(planSettings.premiumPricePkr.toString()) }
+    var easypaisaNumber by remember(planSettings) { mutableStateOf(planSettings.easypaisaNumber.ifBlank { "03703540363" }) }
+    var easypaisaTitle by remember(planSettings) { mutableStateOf(planSettings.easypaisaTitle.ifBlank { "Javed Iqbal" }) }
+    var jazzcashNumber by remember(planSettings) { mutableStateOf(planSettings.jazzcashNumber.ifBlank { "03703540363" }) }
+    var jazzcashTitle by remember(planSettings) { mutableStateOf(planSettings.jazzcashTitle.ifBlank { "Javed Iqbal" }) }
+    var cardCheckoutUrl by remember(planSettings) { mutableStateOf(planSettings.cardCheckoutUrl) }
+
+    var annTitle by remember { mutableStateOf("") }
+    var annBody by remember { mutableStateOf("") }
+
+    var delegateUid by remember { mutableStateOf("") }
+    var delegateEmail by remember { mutableStateOf("") }
+
+    LazyColumn(
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item {
+            ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Plan Quotas, Pricing & Payment Accounts", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(value = freeLimit, onValueChange = { freeLimit = it }, label = { Text("Free/day") }, modifier = Modifier.weight(1f), singleLine = true)
+                        OutlinedTextField(value = proLimit, onValueChange = { proLimit = it }, label = { Text("Pro/day") }, modifier = Modifier.weight(1f), singleLine = true)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(value = premiumLimit, onValueChange = { premiumLimit = it }, label = { Text("Prem/day") }, modifier = Modifier.weight(1f), singleLine = true)
+                        OutlinedTextField(value = maxMb, onValueChange = { maxMb = it }, label = { Text("Max MB") }, modifier = Modifier.weight(1f), singleLine = true)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(value = proPricePkr, onValueChange = { proPricePkr = it }, label = { Text("Pro PKR") }, modifier = Modifier.weight(1f), singleLine = true)
+                        OutlinedTextField(value = premiumPricePkr, onValueChange = { premiumPricePkr = it }, label = { Text("Prem PKR") }, modifier = Modifier.weight(1f), singleLine = true)
+                    }
+                    OutlinedTextField(value = easypaisaNumber, onValueChange = { easypaisaNumber = it }, label = { Text("Easypaisa Account Number") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(value = easypaisaTitle, onValueChange = { easypaisaTitle = it }, label = { Text("Easypaisa Account Title") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(value = jazzcashNumber, onValueChange = { jazzcashNumber = it }, label = { Text("JazzCash Account Number") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(value = jazzcashTitle, onValueChange = { jazzcashTitle = it }, label = { Text("JazzCash Account Title") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(value = cardCheckoutUrl, onValueChange = { cardCheckoutUrl = it }, label = { Text("Debit Card Checkout URL (https://...)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                freeLimit = "50"
+                                proLimit = "300"
+                                premiumLimit = "1500"
+                                maxMb = "20"
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Recommended 50/300/1500") }
+                        Button(
+                            onClick = {
+                                onSavePlanSettings(
+                                    freeLimit.toLongOrNull() ?: 50L,
+                                    proLimit.toLongOrNull() ?: 300L,
+                                    premiumLimit.toLongOrNull() ?: 1500L,
+                                    maxMb.toLongOrNull() ?: 20L,
+                                    proPricePkr.toLongOrNull() ?: 1490L,
+                                    premiumPricePkr.toLongOrNull() ?: 3490L,
+                                    easypaisaNumber,
+                                    easypaisaTitle,
+                                    jazzcashNumber,
+                                    jazzcashTitle,
+                                    cardCheckoutUrl
+                                )
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Save All Settings") }
+                    }
+                }
+            }
+        }
+
+        if (isMasterAdmin) {
+            item {
+                ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(Icons.Rounded.VerifiedUser, contentDescription = null, tint = EmeraldSuccess)
+                            Text("Admin Access Control", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        }
+                        Text(
+                            "Master account (mrcoke310@gmail.com) is permanently verified. Grant or revoke delegated admin access by Firebase User UID below.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        OutlinedTextField(
+                            value = delegateUid,
+                            onValueChange = { delegateUid = it },
+                            label = { Text("User UID (from Users tab)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = delegateEmail,
+                            onValueChange = { delegateEmail = it },
+                            label = { Text("Admin Email") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Button(
+                            onClick = {
+                                onGrantAdmin(delegateUid, delegateEmail)
+                                delegateUid = ""
+                                delegateEmail = ""
+                            },
+                            enabled = delegateUid.isNotBlank() && delegateEmail.contains("@"),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Rounded.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Grant Admin Privileges")
+                        }
+
+                        val admins = (adminRecordsState as? UiState.Success)?.data ?: emptyList()
+                        admins.forEach { rec ->
+                            Surface(
+                                shape = MaterialTheme.shapes.small,
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(rec.email, style = MaterialTheme.typography.titleSmall)
+                                        Text("UID: ${rec.id}", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    IconButton(onClick = { onRevokeAdmin(rec.id) }) {
+                                        Icon(
+                                            Icons.Rounded.DeleteOutline,
+                                            contentDescription = "Revoke admin",
+                                            tint = MaterialTheme.colorScheme.error
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Publish Announcement", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(value = annTitle, onValueChange = { annTitle = it }, label = { Text("Title") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(value = annBody, onValueChange = { annBody = it }, label = { Text("Message") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                    Button(
+                        onClick = {
+                            onCreateAnnouncement(annTitle, annBody)
+                            annTitle = ""
+                            annBody = ""
+                        },
+                        enabled = annTitle.isNotBlank() && annBody.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Publish") }
+                }
+            }
+        }
+
+        val list = (announcementsState as? UiState.Success)?.data ?: emptyList()
+        items(list, key = { it.id }) { ann ->
+            ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(ann.title, style = MaterialTheme.typography.titleSmall)
+                        Text(ann.body, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Switch(checked = ann.active, onCheckedChange = { onToggleAnnouncement(ann) })
+                    IconButton(onClick = { onDeleteAnnouncement(ann.id) }) {
+                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete announcement")
+                    }
+                }
+            }
+        }
+    }
+}
