@@ -8,7 +8,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,6 +25,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Alarm
@@ -81,8 +85,10 @@ import com.example.model.TaskCategory
 import com.example.model.TaskPriority
 import com.example.model.UiState
 import com.example.notifications.ReminderScheduler
+import androidx.compose.ui.graphics.Color
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.ErrorBannerCard
+import com.example.ui.components.LiveCyberHorizonBackground
 import com.example.ui.components.LoadingThinkingCard
 import com.example.ui.components.SamajhSubTopBar
 import com.example.ui.theme.AmberWarning
@@ -111,37 +117,42 @@ fun PlannerHubScreen(
     val strings = LocalAppStrings.current
     var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab) }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        TabRow(selectedTabIndex = selectedTab) {
-            Tab(
-                selected = selectedTab == 0,
-                onClick = { selectedTab = 0 },
-                text = { Text(strings.featDailyPlanner) },
-                icon = { Icon(Icons.Rounded.Checklist, contentDescription = null) }
-            )
-            Tab(
-                selected = selectedTab == 1,
-                onClick = { selectedTab = 1 },
-                text = { Text(strings.featSmartReminders) },
-                icon = { Icon(Icons.Rounded.Alarm, contentDescription = null) }
-            )
-        }
-        if (selectedTab == 0) {
-            DailyPlannerContent(
-                tasksState = tasksState,
-                todayDateKey = todayDateKey,
-                onAddTask = onAddTask,
-                onUpdateTask = onUpdateTask,
-                onToggleTask = onToggleTask,
-                onDeleteTask = onDeleteTask
-            )
-        } else {
-            SmartRemindersContent(
-                remindersState = remindersState,
-                onAddReminder = onAddReminder,
-                onToggleReminder = onToggleReminder,
-                onDeleteReminder = onDeleteReminder
-            )
+    LiveCyberHorizonBackground(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            TabRow(
+                selectedTabIndex = selectedTab,
+                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)
+            ) {
+                Tab(
+                    selected = selectedTab == 0,
+                    onClick = { selectedTab = 0 },
+                    text = { Text(strings.featDailyPlanner, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    icon = { Icon(Icons.Rounded.Checklist, contentDescription = null) }
+                )
+                Tab(
+                    selected = selectedTab == 1,
+                    onClick = { selectedTab = 1 },
+                    text = { Text(strings.featSmartReminders, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    icon = { Icon(Icons.Rounded.Alarm, contentDescription = null) }
+                )
+            }
+            if (selectedTab == 0) {
+                DailyPlannerContent(
+                    tasksState = tasksState,
+                    todayDateKey = todayDateKey,
+                    onAddTask = onAddTask,
+                    onUpdateTask = onUpdateTask,
+                    onToggleTask = onToggleTask,
+                    onDeleteTask = onDeleteTask
+                )
+            } else {
+                SmartRemindersContent(
+                    remindersState = remindersState,
+                    onAddReminder = onAddReminder,
+                    onToggleReminder = onToggleReminder,
+                    onDeleteReminder = onDeleteReminder
+                )
+            }
         }
     }
 }
@@ -168,6 +179,7 @@ fun DailyPlannerContent(
     }
 
     Scaffold(
+        containerColor = Color.Transparent,
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { showCreateDialog = true },
@@ -177,14 +189,19 @@ fun DailyPlannerContent(
             }
         }
     ) { innerPadding ->
-        LazyColumn(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .widthIn(max = 860.dp),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(innerPadding),
+            contentAlignment = Alignment.TopCenter
         ) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .widthIn(max = 860.dp),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
             item {
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                     SegmentedButton(
@@ -324,6 +341,7 @@ fun DailyPlannerContent(
                     }
                 }
             }
+            }
         }
     }
 
@@ -346,6 +364,7 @@ fun DailyPlannerContent(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TaskEditorDialog(
     initialTask: PlannerTask?,
@@ -363,7 +382,10 @@ private fun TaskEditorDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (initialTask == null) "New Task" else "Edit Task") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
@@ -386,15 +408,18 @@ private fun TaskEditorDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text("Priority", style = MaterialTheme.typography.labelMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     TaskPriority.entries.forEach { p ->
                         FilterChip(selected = priority == p, onClick = { priority = p }, label = { Text(p.label) })
                     }
                 }
                 Text("Category", style = MaterialTheme.typography.labelMedium)
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     TaskCategory.entries.forEach { c ->
                         FilterChip(selected = category == c, onClick = { category = c }, label = { Text(c.label) })
@@ -412,6 +437,7 @@ private fun TaskEditorDialog(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SmartRemindersContent(
     remindersState: UiState<List<SmartReminder>>,
@@ -444,6 +470,7 @@ fun SmartRemindersContent(
     }
 
     Scaffold(
+        containerColor = Color.Transparent,
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { requestOrOpenReminderDialog() },
@@ -453,14 +480,19 @@ fun SmartRemindersContent(
             }
         }
     ) { innerPadding ->
-        LazyColumn(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .widthIn(max = 860.dp),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(innerPadding),
+            contentAlignment = Alignment.TopCenter
         ) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .widthIn(max = 860.dp),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
             when (remindersState) {
                 is UiState.Loading -> item { LoadingThinkingCard("Loading reminders...") }
                 is UiState.Error -> item { ErrorBannerCard(message = remindersState.message) }
@@ -530,6 +562,7 @@ fun SmartRemindersContent(
                 }
             }
         }
+        }
     }
 
     if (showAddDialog) {
@@ -543,7 +576,10 @@ fun SmartRemindersContent(
             onDismissRequest = { showAddDialog = false },
             title = { Text(strings.addReminder) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     OutlinedTextField(
                         value = title,
                         onValueChange = { title = it },
@@ -560,18 +596,18 @@ fun SmartRemindersContent(
                         modifier = Modifier.fillMaxWidth()
                     )
                     Text("Category", style = MaterialTheme.typography.labelMedium)
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         ReminderCategory.entries.forEach { cat ->
                             FilterChip(selected = category == cat, onClick = { category = cat }, label = { Text(cat.label) })
                         }
                     }
                     Text("Remind me in:", style = MaterialTheme.typography.labelMedium)
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         presets.forEach { (mins, label) ->
                             FilterChip(
@@ -633,23 +669,30 @@ fun PersonalLibraryScreen(
         }
     }
 
-    Scaffold(
-        topBar = {
-            SamajhSubTopBar(
-                title = strings.featSavedHistory,
-                subtitle = "Private encrypted cloud library",
-                onBack = onBack
-            )
-        }
-    ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .widthIn(max = 860.dp),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
+    LiveCyberHorizonBackground(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
+                SamajhSubTopBar(
+                    title = strings.featSavedHistory,
+                    subtitle = "Private encrypted cloud library",
+                    onBack = onBack
+                )
+            }
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = 860.dp),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
             item {
                 OutlinedTextField(
                     value = searchQuery,
@@ -757,7 +800,9 @@ fun PersonalLibraryScreen(
                     }
                 }
             }
+            }
         }
+    }
     }
 
     activeItem?.let { item ->

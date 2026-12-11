@@ -1,4 +1,4 @@
-name: Build SamajhAI APK
+name: Build Nexora AI APK
 
 on:
   push:
@@ -89,9 +89,9 @@ jobs:
             gradle assembleRelease --no-daemon
           fi
 
-      - name: Upload SamajhAI APK
+      - name: Upload Nexora AI APK
         uses: actions/upload-artifact@v4
         with:
-          name: SamajhAI-APK
+          name: NexoraAI-APK
           path: app/build/outputs/apk/release/app-release.apk
           retention-days: 30

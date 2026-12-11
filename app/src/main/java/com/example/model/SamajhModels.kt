@@ -114,7 +114,7 @@ enum class PaymentMethod(val label: String, val subtitle: String) {
 
     companion object {
         fun fromRaw(raw: String?): PaymentMethod =
-            entries.firstOrNull { it.name == raw } ?: EASYPAISA
+            entries.firstOrNull { it.name == raw } ?: JAZZCASH
     }
 }
 

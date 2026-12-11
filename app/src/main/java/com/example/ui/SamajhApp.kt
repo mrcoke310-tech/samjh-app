@@ -14,6 +14,7 @@ import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
@@ -34,8 +35,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -66,6 +69,7 @@ import com.example.ui.screens.AdminDashboardScreen
 import com.example.ui.screens.AiChatScreen
 import com.example.ui.screens.AppRoutes
 import com.example.ui.screens.AuthOnboardingScreen
+import com.example.ui.screens.CodeCopilotScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.FuturisticLabScreen
 import com.example.ui.screens.MediaToolMode
@@ -73,6 +77,7 @@ import com.example.ui.screens.MultimodalMediaAnalyzerScreen
 import com.example.ui.screens.PersonalLibraryScreen
 import com.example.ui.screens.PlannerHubScreen
 import com.example.ui.screens.ProfileScreen
+import com.example.ui.screens.QuizArenaScreen
 import com.example.ui.screens.StudioHubScreen
 import com.example.ui.screens.SubscriptionScreen
 import com.example.ui.screens.TranslatorScreen
@@ -221,7 +226,6 @@ private fun SamajhAuthenticatedShell(
         ThemePreference.entries.firstOrNull { it.name == p.themeMode } ?: localPrefs.themePreference
     } ?: localPrefs.themePreference
 
-    // Sync cloud preferences to local DataStore so RTL/theme stays smooth on next launch
     LaunchedEffect(profile?.uiLanguage, profile?.aiLanguage, profile?.themeMode) {
         if (profile != null) {
             prefsStore.setUiLanguage(UiLanguage.fromRaw(profile.uiLanguage))
@@ -282,14 +286,25 @@ private fun SamajhAuthenticatedShell(
                     snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
                     bottomBar = {
                         if (showBottomChrome && !useNavRail) {
-                            NavigationBar {
+                            NavigationBar(
+                                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                                tonalElevation = 4.dp
+                            ) {
                                 topLevelItems.forEach { item ->
                                     val selected = navBackStackEntry?.destination?.hierarchy?.any { it.route == item.route } == true
                                     NavigationBarItem(
                                         selected = selected,
                                         onClick = { navigateTop(item.route) },
                                         icon = { Icon(item.icon, contentDescription = item.label) },
-                                        label = { Text(item.label, maxLines = 1) },
+                                        label = {
+                                            Text(
+                                                text = item.label,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                overflow = TextOverflow.Ellipsis,
+                                                fontSize = 11.sp
+                                            )
+                                        },
                                         modifier = Modifier.testTag(item.tag)
                                     )
                                 }
@@ -310,7 +325,7 @@ private fun SamajhAuthenticatedShell(
                                         selected = selected,
                                         onClick = { navigateTop(item.route) },
                                         icon = { Icon(item.icon, contentDescription = item.label) },
-                                        label = { Text(item.label) },
+                                        label = { Text(item.label, maxLines = 1) },
                                         modifier = Modifier.testTag(item.tag)
                                     )
                                 }
@@ -370,6 +385,28 @@ private fun SamajhAuthenticatedShell(
                                         todayDateKey = todayDateKey,
                                         onNavigateToSubscription = { navController.navigate(AppRoutes.SUBSCRIPTION) },
                                         onNavigateToPlanner = { navigateTop(AppRoutes.PLANNER_HUB) },
+                                        onBack = { navController.popBackStack() },
+                                        onSaveToLibrary = { type, title, body ->
+                                            mainViewModel.saveToLibrary(type, title, body.take(180), body, effectiveAiLang.name)
+                                        }
+                                    )
+                                }
+
+                                composable(AppRoutes.QUIZ_ARENA) {
+                                    QuizArenaScreen(
+                                        toolsViewModel = toolsViewModel,
+                                        aiLanguage = effectiveAiLang,
+                                        onBack = { navController.popBackStack() },
+                                        onSaveToLibrary = { type, title, body ->
+                                            mainViewModel.saveToLibrary(type, title, body.take(180), body, effectiveAiLang.name)
+                                        }
+                                    )
+                                }
+
+                                composable(AppRoutes.CODE_COPILOT) {
+                                    CodeCopilotScreen(
+                                        toolsViewModel = toolsViewModel,
+                                        aiLanguage = effectiveAiLang,
                                         onBack = { navController.popBackStack() },
                                         onSaveToLibrary = { type, title, body ->
                                             mainViewModel.saveToLibrary(type, title, body.take(180), body, effectiveAiLang.name)

@@ -1,6 +1,6 @@
 {
-  "name": "SamajhAI",
-  "description": "AI-powered everyday life assistant supporting English, Urdu, and Roman Urdu — Har Mushkil Baat, Ab Asaan.",
+  "name": "Nexora AI",
+  "description": "Futuristic AI life, productivity, document, voice, quiz & decision companion supporting English, Urdu, and Roman Urdu.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

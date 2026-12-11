@@ -7,13 +7,17 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -48,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -63,6 +68,7 @@ import com.example.model.UiState
 import com.example.ui.components.AiOutputCard
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.ErrorBannerCard
+import com.example.ui.components.LiveCyberHorizonBackground
 import com.example.ui.components.LoadingThinkingCard
 import com.example.ui.components.SamajhSubTopBar
 import com.example.utils.DocumentProcessor
@@ -70,6 +76,7 @@ import com.example.viewmodel.SamajhToolsViewModel
 
 enum class MediaToolMode { DOCUMENT, PDF, IMAGE }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MultimodalMediaAnalyzerScreen(
     mode: MediaToolMode,
@@ -162,94 +169,97 @@ fun MultimodalMediaAnalyzerScreen(
         }
     }
 
-    Scaffold(
-        topBar = {
-            SamajhSubTopBar(
-                title = title,
-                subtitle = "Max ${maxFileSizeMb}MB • Never invents unreadable details",
-                onBack = onBack
-            )
-        }
-    ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .widthIn(max = 860.dp),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            item {
-                Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+    LiveCyberHorizonBackground(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
+                SamajhSubTopBar(
+                    title = title,
+                    subtitle = "Max ${maxFileSizeMb}MB • Never invents unreadable details",
+                    onBack = onBack
+                )
+            }
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .imePadding(),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = 860.dp),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text(
-                            text = when (mode) {
-                                MediaToolMode.PDF -> "Select a PDF document (up to 5 rendered pages analyzed cleanly)"
-                                MediaToolMode.IMAGE -> "Pick an image or capture a photo"
-                                MediaToolMode.DOCUMENT -> "Upload a PDF, image, or capture a document photo"
-                            },
-                            style = MaterialTheme.typography.titleSmall
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    item {
+                        Surface(
+                            shape = MaterialTheme.shapes.medium,
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
                         ) {
-                            if (mode != MediaToolMode.PDF) {
-                                OutlinedButton(
-                                    onClick = {
-                                        photoPicker.launch(
-                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                        )
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text(
+                                    text = when (mode) {
+                                        MediaToolMode.PDF -> "Select a PDF document (up to 5 rendered pages analyzed cleanly)"
+                                        MediaToolMode.IMAGE -> "Pick an image or capture a photo"
+                                        MediaToolMode.DOCUMENT -> "Upload a PDF, image, or capture a document photo"
                                     },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("pick_image_button")
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                                FlowRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Icon(Icons.Rounded.Image, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Gallery")
-                                }
-                                OutlinedButton(
-                                    onClick = {
-                                        val uri = DocumentProcessor.createTempCameraUri(context)
-                                        pendingCameraUri = uri
-                                        cameraLauncher.launch(uri)
-                                    },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("capture_camera_button")
-                                ) {
-                                    Icon(Icons.Rounded.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Camera")
-                                }
-                            }
-                            if (mode != MediaToolMode.IMAGE) {
-                                Button(
-                                    onClick = {
-                                        val mimeTypes = if (mode == MediaToolMode.PDF) {
-                                            arrayOf("application/pdf")
-                                        } else {
-                                            arrayOf("application/pdf", "image/*")
+                                    if (mode != MediaToolMode.PDF) {
+                                        OutlinedButton(
+                                            onClick = {
+                                                photoPicker.launch(
+                                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                                )
+                                            },
+                                            modifier = Modifier.testTag("pick_image_button")
+                                        ) {
+                                            Icon(Icons.Rounded.Image, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text("Gallery")
                                         }
-                                        pdfPicker.launch(mimeTypes)
-                                    },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("pick_pdf_button")
-                                ) {
-                                    Icon(Icons.Rounded.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(if (mode == MediaToolMode.PDF) "Pick PDF" else "Files / PDF")
+                                        OutlinedButton(
+                                            onClick = {
+                                                val uri = DocumentProcessor.createTempCameraUri(context)
+                                                pendingCameraUri = uri
+                                                cameraLauncher.launch(uri)
+                                            },
+                                            modifier = Modifier.testTag("capture_camera_button")
+                                        ) {
+                                            Icon(Icons.Rounded.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text("Camera")
+                                        }
+                                    }
+                                    if (mode != MediaToolMode.IMAGE) {
+                                        Button(
+                                            onClick = {
+                                                val mimeTypes = if (mode == MediaToolMode.PDF) {
+                                                    arrayOf("application/pdf")
+                                                } else {
+                                                    arrayOf("application/pdf", "image/*")
+                                                }
+                                                pdfPicker.launch(mimeTypes)
+                                            },
+                                            modifier = Modifier.testTag("pick_pdf_button")
+                                        ) {
+                                            Icon(Icons.Rounded.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(if (mode == MediaToolMode.PDF) "Pick PDF" else "Files / PDF")
+                                        }
+                                    }
                                 }
-                            }
-                        }
                         if (isLoadingMedia) {
                             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                         }
@@ -365,7 +375,7 @@ fun MultimodalMediaAnalyzerScreen(
                     ) {
                         Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Analyze with SamajhAI")
+                        Text("Analyze with Nexora AI")
                     }
                 }
             }
@@ -395,7 +405,7 @@ fun MultimodalMediaAnalyzerScreen(
                                 if (mode == MediaToolMode.PDF || mode == MediaToolMode.DOCUMENT) {
                                     OutlinedButton(
                                         onClick = {
-                                            exportReportLauncher.launch("SamajhAI_Report_${System.currentTimeMillis()}.txt")
+                                            exportReportLauncher.launch("NexoraAI_Report_${System.currentTimeMillis()}.txt")
                                         }
                                     ) {
                                         Icon(Icons.Rounded.Download, contentDescription = "Download report", modifier = Modifier.size(16.dp))
@@ -408,6 +418,8 @@ fun MultimodalMediaAnalyzerScreen(
                     }
                 }
                 null -> Unit
+            }
+                }
             }
         }
     }

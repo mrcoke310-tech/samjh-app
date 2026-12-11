@@ -1,9 +1,9 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,8 +21,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -37,16 +35,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.R
 import com.example.auth.GoogleSignInButton
 import com.example.i18n.LocalAppStrings
 import com.example.model.UiLanguage
 import com.example.ui.components.ErrorBannerCard
+import com.example.ui.components.Futuristic3DTiltCard
+import com.example.ui.components.FuturisticHudBadge
 import com.example.ui.components.LanguageSelectorRow
+import com.example.ui.components.Live3DNeuralOrb
+import com.example.ui.components.LiveCyberHorizonBackground
+import com.example.ui.theme.CyanAccent
 import com.example.ui.theme.DeepPurple
 import com.example.ui.theme.ElectricBlue
 
@@ -59,166 +59,173 @@ fun AuthOnboardingScreen(
     val strings = LocalAppStrings.current
     var authError by remember { mutableStateOf<String?>(null) }
 
-    Box(
+    LiveCyberHorizonBackground(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        MaterialTheme.colorScheme.background,
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f),
-                        MaterialTheme.colorScheme.background
-                    )
-                )
-            )
-            .safeDrawingPadding(),
-        contentAlignment = Alignment.Center
+            .safeDrawingPadding()
     ) {
-        Column(
-            modifier = Modifier
-                .widthIn(max = 520.dp)
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            val isCompactPhone = maxWidth < 360.dp
+            val orbSize = if (isCompactPhone) 114.dp else 142.dp
+            val horizontalPad = if (isCompactPhone) 16.dp else 24.dp
+
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 540.dp)
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = horizontalPad, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(Brush.linearGradient(listOf(DeepPurple, ElectricBlue))),
-                        contentAlignment = Alignment.Center
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AutoAwesome,
-                            contentDescription = "SamajhAI Logo",
-                            tint = Color.White,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                    Column {
-                        Text(
-                            text = strings.appName,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = strings.tagline,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.secondary
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(CircleShape)
+                                .background(Brush.linearGradient(listOf(DeepPurple, CyanAccent))),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = "Nexora AI Logo",
+                                tint = Color.White,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        Column {
+                            Text(
+                                text = strings.appName,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = strings.tagline,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+                        }
                     }
                 }
-            }
 
-            LanguageSelectorRow(
-                selected = selectedLanguage,
-                onSelect = onSelectLanguage
-            )
+                LanguageSelectorRow(
+                    selected = selectedLanguage,
+                    onSelect = onSelectLanguage
+                )
 
-            ElevatedCard(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-                elevation = CardDefaults.elevatedCardElevation(defaultElevation = 4.dp)
-            ) {
-                Column {
-                    Image(
-                        painter = painterResource(id = R.drawable.img_onboarding_welcome),
-                        contentDescription = "SamajhAI workspace illustration",
+                Futuristic3DTiltCard(
+                    accentColor = CyanAccent,
+                    cornerRadius = 24.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(200.dp),
-                        contentScale = ContentScale.Crop
-                    )
-                    Column(
-                        modifier = Modifier.padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text(
-                            text = strings.welcomeTitle,
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold
+                        FuturisticHudBadge(
+                            text = "INTERACTIVE 3D NEURAL CORE",
+                            icon = Icons.Rounded.AutoAwesome,
+                            accentColor = CyanAccent
                         )
-                        Text(
-                            text = strings.welcomeSubtitle,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        Live3DNeuralOrb(
+                            orbSize = orbSize,
+                            isActivePulse = true,
+                            interactive = true
                         )
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = strings.welcomeTitle,
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = strings.welcomeSubtitle,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
 
-                        Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.height(2.dp))
 
-                        val highlights = listOf(
-                            "AI Assistant, Document & PDF Summarizer",
-                            "11-Language Translator + Voice Assistant",
-                            "Daily Planner, Smart Reminders & Private Library"
-                        )
-                        highlights.forEach { item ->
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.CheckCircle,
-                                    contentDescription = null,
-                                    tint = ElectricBlue,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Text(
-                                    text = item,
-                                    style = MaterialTheme.typography.bodySmall
-                                )
+                            val highlights = listOf(
+                                "Neural Chat, Document, PDF & Vision Analyzer",
+                                "Interactive AI Quiz Arena & Code Copilot",
+                                "11-Language Translator, Voice AI & Private Library"
+                            )
+                            highlights.forEach { item ->
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.CheckCircle,
+                                        contentDescription = null,
+                                        tint = ElectricBlue,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = item,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            if (authError != null) {
-                ErrorBannerCard(
-                    message = authError!!,
-                    onRetry = { authError = null }
+                if (authError != null) {
+                    ErrorBannerCard(
+                        message = authError!!,
+                        onRetry = { authError = null }
+                    )
+                }
+
+                GoogleSignInButton(
+                    label = strings.signInWithGoogle,
+                    onAuthSuccess = {
+                        authError = null
+                        onAuthSuccess()
+                    },
+                    onAuthError = { msg -> authError = msg }
                 )
-            }
 
-            GoogleSignInButton(
-                label = strings.signInWithGoogle,
-                onAuthSuccess = {
-                    authError = null
-                    onAuthSuccess()
-                },
-                onAuthError = { msg -> authError = msg }
-            )
-
-            Surface(
-                shape = MaterialTheme.shapes.small,
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Lock,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        text = "Secured by Google Sign-In & private user isolation. Your documents and history stay private.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Lock,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "Secured by Google Sign-In & private user isolation. Your documents and history stay private.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }

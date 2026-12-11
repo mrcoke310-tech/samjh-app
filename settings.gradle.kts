@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "SamajhAI"
+rootProject.name = "Nexora AI"
 
 include(":app")

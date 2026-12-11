@@ -8,6 +8,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -541,7 +544,7 @@ private fun AdminAnalyticsTab(
                         Button(
                             onClick = {
                                 val report = buildString {
-                                    appendLine("SamajhAI Admin Report ($todayDateKey)")
+                                    appendLine("Nexora AI Admin Report ($todayDateKey)")
                                     appendLine("Total Users: ${users.size} (Active Today: $activeToday)")
                                     appendLine("Total AI Requests: $totalAi (Today: $todayAiCalls)")
                                     appendLine("Plans -> Free: $freeCount | Pro: $proCount | Premium: $premiumCount")
@@ -551,7 +554,7 @@ private fun AdminAnalyticsTab(
                                 }
                                 val shareIntent = Intent(Intent.ACTION_SEND).apply {
                                     type = "text/plain"
-                                    putExtra(Intent.EXTRA_SUBJECT, "SamajhAI Admin Report - $todayDateKey")
+                                    putExtra(Intent.EXTRA_SUBJECT, "Nexora AI Admin Report - $todayDateKey")
                                     putExtra(Intent.EXTRA_TEXT, report)
                                 }
                                 context.startActivity(Intent.createChooser(shareIntent, "Share Admin Report"))
@@ -579,6 +582,7 @@ private fun AdminMetricCard(label: String, value: String, modifier: Modifier = M
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AdminUsersTab(
     currentUserId: String,
@@ -673,7 +677,7 @@ private fun AdminUsersTab(
                                     ) {
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
-                                                user.displayName.ifBlank { "SamajhAI User" },
+                                                user.displayName.ifBlank { "Nexora AI User" },
                                                 style = MaterialTheme.typography.titleSmall,
                                                 fontWeight = FontWeight.Bold,
                                                 maxLines = 1,
@@ -728,12 +732,15 @@ private fun AdminUsersTab(
                                             }
                                         }
                                     }
-                                    Row(
+                                    FlowRow(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
                                             PlanTier.entries.forEach { tier ->
                                                 FilterChip(
                                                     selected = user.planTier == tier.name,
@@ -1190,13 +1197,16 @@ private fun AdminConfigTab(
     var delegateEmail by remember { mutableStateOf("") }
 
     LazyColumn(
+        modifier = Modifier
+            .widthIn(max = 900.dp)
+            .imePadding(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
             ElevatedCard(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Plan Quotas, Pricing & Payment Accounts", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("Plan Quotas, Pricing & Admin JazzCash Number", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(value = freeLimit, onValueChange = { freeLimit = it }, label = { Text("Free/day") }, modifier = Modifier.weight(1f), singleLine = true)
                         OutlinedTextField(value = proLimit, onValueChange = { proLimit = it }, label = { Text("Pro/day") }, modifier = Modifier.weight(1f), singleLine = true)
@@ -1209,11 +1219,14 @@ private fun AdminConfigTab(
                         OutlinedTextField(value = proPricePkr, onValueChange = { proPricePkr = it }, label = { Text("Pro PKR") }, modifier = Modifier.weight(1f), singleLine = true)
                         OutlinedTextField(value = premiumPricePkr, onValueChange = { premiumPricePkr = it }, label = { Text("Prem PKR") }, modifier = Modifier.weight(1f), singleLine = true)
                     }
-                    OutlinedTextField(value = easypaisaNumber, onValueChange = { easypaisaNumber = it }, label = { Text("Easypaisa Account Number") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    OutlinedTextField(value = easypaisaTitle, onValueChange = { easypaisaTitle = it }, label = { Text("Easypaisa Account Title") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    OutlinedTextField(value = jazzcashNumber, onValueChange = { jazzcashNumber = it }, label = { Text("JazzCash Account Number") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    Text(
+                        "Primary JazzCash Account (Shown on User Upgrade Checkout)",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    OutlinedTextField(value = jazzcashNumber, onValueChange = { jazzcashNumber = it }, label = { Text("Admin JazzCash Number") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     OutlinedTextField(value = jazzcashTitle, onValueChange = { jazzcashTitle = it }, label = { Text("JazzCash Account Title") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    OutlinedTextField(value = cardCheckoutUrl, onValueChange = { cardCheckoutUrl = it }, label = { Text("Debit Card Checkout URL (https://...)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(

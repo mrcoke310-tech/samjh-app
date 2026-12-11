@@ -22,7 +22,7 @@ private const val EXTRA_NOTIFICATION_ID = "reminder_notif_id"
 
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val title = intent.getStringExtra(EXTRA_TITLE) ?: "SamajhAI Reminder"
+        val title = intent.getStringExtra(EXTRA_TITLE) ?: "Nexora AI Reminder"
         val notes = intent.getStringExtra(EXTRA_NOTES).orEmpty()
         val category = intent.getStringExtra(EXTRA_CATEGORY) ?: "Reminder"
         val notificationId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, System.currentTimeMillis().toInt())
@@ -63,7 +63,7 @@ object ReminderScheduler {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "SamajhAI Smart Reminders",
+                "Nexora AI Smart Reminders",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
                 description = "Scheduled bills, study sessions, and personal reminders"

@@ -119,10 +119,10 @@ class SamajhFirestoreRepository(
                     ?: ""
                 ).trim().take(120)
             if (!existing.exists()) {
-                val safeName = (user.displayName ?: resolvedEmail.substringBefore("@").ifBlank { null } ?: "SamajhAI User")
+                val safeName = (user.displayName ?: resolvedEmail.substringBefore("@").ifBlank { null } ?: "Nexora AI User")
                     .trim()
                     .take(80)
-                    .ifBlank { "SamajhAI User" }
+                    .ifBlank { "Nexora AI User" }
                 val payload = mapOf(
                     "userId" to uid,
                     "displayName" to safeName,
@@ -1139,8 +1139,8 @@ class SamajhFirestoreRepository(
                     ?: user?.providerData?.firstOrNull { !it.email.isNullOrBlank() }?.email
                     ?: ""
                 ).trim().take(120)
-            val resolvedName = (user?.displayName ?: resolvedEmail.substringBefore("@").ifBlank { null } ?: "SamajhAI User")
-                .trim().take(80).ifBlank { "SamajhAI User" }
+            val resolvedName = (user?.displayName ?: resolvedEmail.substringBefore("@").ifBlank { null } ?: "Nexora AI User")
+                .trim().take(80).ifBlank { "Nexora AI User" }
             val cleanSender = senderAccount.trim().take(80).ifBlank { resolvedName }
             val cleanRef = transactionRef.trim().take(80)
             val cleanReceipt = receiptImageBase64.trim().take(450000)

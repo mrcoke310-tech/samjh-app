@@ -3,7 +3,9 @@ package com.example
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.example.i18n.AppStrings
+import com.example.model.AiFeatureKey
 import com.example.model.AiLanguage
+import com.example.model.PaymentMethod
 import com.example.model.PlanTier
 import com.example.model.TaskPriority
 import com.example.model.UiLanguage
@@ -23,7 +25,7 @@ class ExampleRobolectricTest {
     fun `read app name from context`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val appName = context.getString(R.string.app_name)
-        assertEquals("SamajhAI", appName)
+        assertEquals("Nexora AI", appName)
     }
 
     @Test
@@ -32,11 +34,14 @@ class ExampleRobolectricTest {
         assertFalse(UiLanguage.ENGLISH.isRtl)
         assertFalse(UiLanguage.ROMAN_URDU.isRtl)
 
+        val enStrings = AppStrings.forLanguage(UiLanguage.ENGLISH)
+        assertEquals("Nexora AI", enStrings.appName)
+
         val urStrings = AppStrings.forLanguage(UiLanguage.URDU)
-        assertEquals("سمجھ AI", urStrings.appName)
+        assertEquals("نیکزورا AI", urStrings.appName)
 
         val romanStrings = AppStrings.forLanguage(UiLanguage.ROMAN_URDU)
-        assertEquals("Har Mushkil Baat, Ab Asaan.", romanStrings.tagline)
+        assertEquals("Next-Gen Intelligence. Har Kaam Ab Asaan.", romanStrings.tagline)
     }
 
     @Test
@@ -44,5 +49,7 @@ class ExampleRobolectricTest {
         assertEquals(PlanTier.FREE, PlanTier.fromRaw("UNKNOWN_TIER"))
         assertEquals(AiLanguage.AUTO, AiLanguage.fromRaw(null))
         assertEquals(TaskPriority.MEDIUM, TaskPriority.fromRaw("INVALID"))
+        assertEquals(PaymentMethod.JAZZCASH, PaymentMethod.fromRaw("UNKNOWN"))
+        assertTrue(AiFeatureKey.entries.contains(AiFeatureKey.FUTURISTIC))
     }
 }

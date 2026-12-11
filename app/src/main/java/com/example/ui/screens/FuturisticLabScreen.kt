@@ -10,12 +10,15 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,12 +27,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.RecordVoiceOver
@@ -75,13 +80,20 @@ import com.example.model.UiState
 import com.example.model.UserProfile
 import com.example.ui.components.AiOutputCard
 import com.example.ui.components.ErrorBannerCard
+import com.example.ui.components.Futuristic3DTiltCard
+import com.example.ui.components.FuturisticHudBadge
+import com.example.ui.components.Live3DNeuralOrb
+import com.example.ui.components.LiveCyberHorizonBackground
 import com.example.ui.components.LoadingThinkingCard
 import com.example.ui.components.SamajhSubTopBar
+import com.example.ui.theme.CyanAccent
 import com.example.ui.theme.DeepPurple
 import com.example.ui.theme.ElectricBlue
+import com.example.ui.theme.EmeraldSuccess
 import com.example.utils.DocumentProcessor
 import com.example.viewmodel.SamajhToolsViewModel
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FuturisticLabScreen(
     profile: UserProfile?,
@@ -114,20 +126,26 @@ fun FuturisticLabScreen(
         "Decision Brain",
         "Workflow Architect",
         "Pitch & Negotiation",
-        "Contract Risk Scanner"
+        "Contract Risk Scanner",
+        "Wealth & Budget AI",
+        "Idea & Prompt Amplifier"
     )
     var selectedMode by remember { mutableIntStateOf(0) }
 
     var decisionTopic by remember { mutableStateOf("") }
     var decisionConstraints by remember { mutableStateOf("") }
-
     var workflowGoal by remember { mutableStateOf("") }
-
     var pitchScenario by remember { mutableStateOf("") }
     var pitchOpponent by remember { mutableStateOf("Client / Investor") }
-
     var contractFocus by remember { mutableStateOf("") }
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
+
+    var budgetIncome by remember { mutableStateOf("") }
+    var budgetExpenses by remember { mutableStateOf("") }
+    var budgetGoal by remember { mutableStateOf("") }
+
+    var rawIdea by remember { mutableStateOf("") }
+    var ideaGoal by remember { mutableStateOf("Startup / Product Spec") }
 
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -154,126 +172,148 @@ fun FuturisticLabScreen(
         topBar = {
             SamajhSubTopBar(
                 title = "Futuristic AI Lab",
-                subtitle = "Pro & Premium Next-Gen AI Workspace (${tier.displayName})",
+                subtitle = "Nexora Pro Workspace (${tier.displayName})",
                 onBack = onBack
             )
         }
     ) { innerPadding ->
-        LazyColumn(
+        LiveCyberHorizonBackground(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .widthIn(max = 900.dp),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .imePadding()
         ) {
-            item {
-                ElevatedCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(Brush.linearGradient(listOf(DeepPurple, ElectricBlue)))
-                            .padding(18.dp)
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(Icons.Rounded.Bolt, contentDescription = null, tint = Color.White)
-                                Text(
-                                    "Futuristic Paid AI Suite",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
-                                )
-                            }
-                            Text(
-                                "Deep reasoning Multi-Agent Strategist, Auto-Schedule Workflow Architect (writes directly to your Planner), Live Negotiation Coach, and Forensic Document Risk Scanner.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.92f)
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (!hasPaidAccess) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .widthIn(max = 900.dp)
+                    .align(Alignment.TopCenter),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
                 item {
-                    ElevatedCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.elevatedCardColors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)
-                        )
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                    Futuristic3DTiltCard(accentColor = CyanAccent) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(
+                                            DeepPurple.copy(alpha = 0.90f),
+                                            ElectricBlue.copy(alpha = 0.85f)
+                                        )
+                                    )
+                                )
+                                .padding(18.dp)
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
                             ) {
-                                Icon(Icons.Rounded.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                Text(
-                                    "Pro or Premium Plan Required",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
+                                Live3DNeuralOrb(
+                                    orbSize = 84.dp,
+                                    isActivePulse = toolOutput is UiState.Loading,
+                                    interactive = true
                                 )
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    FuturisticHudBadge(
+                                        text = "6 QUANTUM ENGINES",
+                                        icon = Icons.Rounded.Bolt,
+                                        accentColor = Color.White
+                                    )
+                                    Text(
+                                        "Nexora Futuristic Lab",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
+                                    Text(
+                                        "Multi-Agent Council, Auto-Planner, Pitch Simulator, Risk Scanner, Wealth Optimizer & Idea Amplifier.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color.White.copy(alpha = 0.92f)
+                                    )
+                                }
                             }
-                            Text(
-                                "Upgrade to Pro or Premium using Easypaisa, JazzCash, or Debit Card to unlock all 4 Futuristic AI Lab engines and 300–1500 daily AI requests.",
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("• Multi-Agent Decision Brain (3 expert perspectives + 30-day roadmap)", style = MaterialTheme.typography.bodySmall)
-                                Text("• AI Workflow & Auto-Schedule Architect (auto-saves structured tasks)", style = MaterialTheme.typography.bodySmall)
-                                Text("• Live Pitch & Negotiation Simulator (with script + objection counters)", style = MaterialTheme.typography.bodySmall)
-                                Text("• Forensic Contract & Receipt Risk Scanner (Red/Amber/Green flags)", style = MaterialTheme.typography.bodySmall)
-                            }
-                            Button(
-                                onClick = onNavigateToSubscription,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(50.dp)
-                                    .testTag("futuristic_upgrade_cta")
-                            ) {
-                                Icon(Icons.Rounded.WorkspacePremium, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text("Upgrade via Easypaisa / JazzCash / Card")
-                            }
-                        }
-                    }
-                }
-            } else {
-                item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        modes.forEachIndexed { idx, label ->
-                            FilterChip(
-                                selected = selectedMode == idx,
-                                onClick = {
-                                    selectedMode = idx
-                                    toolsViewModel.resetOutput()
-                                },
-                                label = { Text(label) },
-                                modifier = Modifier.testTag("futuristic_mode_$idx")
-                            )
                         }
                     }
                 }
 
-                when (selectedMode) {
-                    0 -> {
-                        item {
-                            ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                if (!hasPaidAccess) {
+                    item {
+                        ElevatedCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.elevatedCardColors(
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
+                            )
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(18.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(Icons.Rounded.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                    Text(
+                                        "Pro or Premium Plan Required",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                Text(
+                                    "Upgrade to Pro or Premium via JazzCash to unlock all 6 Futuristic AI Lab engines and 300–1500 daily AI requests.",
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text("• Multi-Agent Decision Brain & 30-day roadmap", style = MaterialTheme.typography.bodySmall)
+                                    Text("• AI Workflow & Auto-Schedule Architect", style = MaterialTheme.typography.bodySmall)
+                                    Text("• Live Pitch & Negotiation Simulator", style = MaterialTheme.typography.bodySmall)
+                                    Text("• Forensic Contract & Receipt Risk Scanner", style = MaterialTheme.typography.bodySmall)
+                                    Text("• Wealth & Budget AI + Idea & Prompt Amplifier", style = MaterialTheme.typography.bodySmall)
+                                }
+                                Button(
+                                    onClick = onNavigateToSubscription,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(50.dp)
+                                        .testTag("futuristic_upgrade_cta")
+                                ) {
+                                    Icon(Icons.Rounded.WorkspacePremium, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Upgrade via JazzCash")
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            modes.forEachIndexed { idx, label ->
+                                FilterChip(
+                                    selected = selectedMode == idx,
+                                    onClick = {
+                                        selectedMode = idx
+                                        toolsViewModel.resetOutput()
+                                    },
+                                    label = { Text(label) },
+                                    modifier = Modifier.testTag("futuristic_mode_$idx")
+                                )
+                            }
+                        }
+                    }
+
+                    when (selectedMode) {
+                        0 -> item {
+                            Futuristic3DTiltCard(accentColor = DeepPurple) {
                                 Column(
                                     modifier = Modifier.padding(16.dp),
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -283,7 +323,7 @@ fun FuturisticLabScreen(
                                         Text("Multi-Agent Decision Brain", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                     }
                                     Text(
-                                        "Simulate a 3-advisor council (Growth Strategist, Risk Analyst, Execution Coach) on any career, study, family, or business decision.",
+                                        "Simulate a 3-advisor council (Growth Strategist, Risk Analyst, Execution Coach) on any career, study, or business decision.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -291,7 +331,7 @@ fun FuturisticLabScreen(
                                         value = decisionTopic,
                                         onValueChange = { decisionTopic = it },
                                         label = { Text("Decision or Dilemma") },
-                                        placeholder = { Text("e.g., Should I launch an e-commerce store or freelance agency with PKR 150,000?") },
+                                        placeholder = { Text("e.g., Should I launch an e-commerce store or freelance agency?") },
                                         minLines = 3,
                                         modifier = Modifier.fillMaxWidth().testTag("decision_topic_input")
                                     )
@@ -299,7 +339,7 @@ fun FuturisticLabScreen(
                                         value = decisionConstraints,
                                         onValueChange = { decisionConstraints = it },
                                         label = { Text("Budget, Timeline & Constraints (Optional)") },
-                                        placeholder = { Text("e.g., 2 hours/day free, 3 months runway, living in Lahore") },
+                                        placeholder = { Text("e.g., 2 hours/day free, 3 months runway") },
                                         minLines = 2,
                                         modifier = Modifier.fillMaxWidth()
                                     )
@@ -333,11 +373,9 @@ fun FuturisticLabScreen(
                                 }
                             }
                         }
-                    }
 
-                    1 -> {
-                        item {
-                            ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                        1 -> item {
+                            Futuristic3DTiltCard(accentColor = ElectricBlue) {
                                 Column(
                                     modifier = Modifier.padding(16.dp),
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -347,7 +385,7 @@ fun FuturisticLabScreen(
                                         Text("AI Workflow & Auto-Schedule Architect", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                     }
                                     Text(
-                                        "Describe any big goal — SamajhAI breaks it into 5-6 prioritized actionable tasks and saves them straight into your Daily Planner.",
+                                        "Describe any big goal — Nexora AI breaks it into 5-6 prioritized actionable tasks and saves them straight into your Daily Planner.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -355,11 +393,15 @@ fun FuturisticLabScreen(
                                         value = workflowGoal,
                                         onValueChange = { workflowGoal = it },
                                         label = { Text("Your Goal or Project") },
-                                        placeholder = { Text("e.g., Prepare for IELTS in 14 days, or Launch my Shopify brand this week") },
+                                        placeholder = { Text("e.g., Prepare for IELTS in 14 days, or Launch my brand this week") },
                                         minLines = 3,
                                         modifier = Modifier.fillMaxWidth().testTag("workflow_goal_input")
                                     )
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
                                         Button(
                                             onClick = {
                                                 toolsViewModel.generateAndSaveWorkflowTasks(
@@ -385,11 +427,9 @@ fun FuturisticLabScreen(
                                 }
                             }
                         }
-                    }
 
-                    2 -> {
-                        item {
-                            ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                        2 -> item {
+                            Futuristic3DTiltCard(accentColor = CyanAccent) {
                                 Column(
                                     modifier = Modifier.padding(16.dp),
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -419,7 +459,7 @@ fun FuturisticLabScreen(
                                         value = pitchScenario,
                                         onValueChange = { pitchScenario = it },
                                         label = { Text("Your Offer, Draft Pitch, or Objection") },
-                                        placeholder = { Text("e.g., Client says PKR 60,000 is too high and wants it for 25,000. How do I defend my rate?") },
+                                        placeholder = { Text("e.g., Client says PKR 60,000 is too high. How do I defend my rate?") },
                                         minLines = 3,
                                         modifier = Modifier.fillMaxWidth().testTag("pitch_scenario_input")
                                     )
@@ -451,11 +491,9 @@ fun FuturisticLabScreen(
                                 }
                             }
                         }
-                    }
 
-                    else -> {
-                        item {
-                            ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                        3 -> item {
+                            Futuristic3DTiltCard(accentColor = Color(0xFFEA580C)) {
                                 Column(
                                     modifier = Modifier.padding(16.dp),
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -465,11 +503,15 @@ fun FuturisticLabScreen(
                                         Text("Forensic Contract & Receipt Risk Scanner", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                     }
                                     Text(
-                                        "Upload any agreement photo, rental contract, freelance scope, invoice, or PDF (max ${maxFileSizeMb}MB) to scan for hidden clauses, penalties, or anomalies.",
+                                        "Upload any agreement photo, rental contract, freelance scope, invoice, or PDF (max ${maxFileSizeMb}MB) to scan for hidden clauses or anomalies.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
                                         OutlinedButton(
                                             onClick = {
                                                 photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
@@ -581,23 +623,152 @@ fun FuturisticLabScreen(
                                 }
                             }
                         }
-                    }
-                }
 
-                when (val out = toolOutput) {
-                    is UiState.Loading -> item { LoadingThinkingCard(strings.loadingThinking) }
-                    is UiState.Error -> item { ErrorBannerCard(message = out.message) }
-                    is UiState.Success -> item {
-                        AiOutputCard(
-                            title = "Futuristic AI Lab — ${modes[selectedMode]}",
-                            content = out.data,
-                            onSaveToLibrary = {
-                                val type = if (selectedMode == 3) LibraryItemType.DOCUMENT else LibraryItemType.WRITING
-                                onSaveToLibrary(type, "AI Lab: ${modes[selectedMode]}", out.data)
+                        4 -> item {
+                            Futuristic3DTiltCard(accentColor = EmeraldSuccess) {
+                                Column(
+                                    modifier = Modifier.padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Icon(Icons.Rounded.AccountBalance, contentDescription = null, tint = EmeraldSuccess)
+                                        Text("Wealth & Budget Optimizer AI", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                    }
+                                    Text(
+                                        "Turn your monthly income, bills, and savings goals into an intelligent 50/30/20 breakdown, leak audit, and 90-day savings blueprint.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    OutlinedTextField(
+                                        value = budgetIncome,
+                                        onValueChange = { budgetIncome = it },
+                                        label = { Text("Monthly Income & Sources") },
+                                        placeholder = { Text("e.g., PKR 140,000 salary + 30,000 freelance") },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    OutlinedTextField(
+                                        value = budgetExpenses,
+                                        onValueChange = { budgetExpenses = it },
+                                        label = { Text("Fixed Bills & Current Spending") },
+                                        placeholder = { Text("e.g., Rent 45k, Electricity 18k, Food 35k, Bike EMI 12k") },
+                                        minLines = 2,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    OutlinedTextField(
+                                        value = budgetGoal,
+                                        onValueChange = { budgetGoal = it },
+                                        label = { Text("Financial Target (Optional)") },
+                                        placeholder = { Text("e.g., Save PKR 300,000 emergency fund in 6 months") },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    Button(
+                                        onClick = {
+                                            val prompt = """
+                                                Build a crystal-clear Personal Finance & Budget Optimization Plan:
+                                                Income: ${budgetIncome.trim()}
+                                                Expenses: ${budgetExpenses.trim()}
+                                                Goal: ${budgetGoal.ifBlank { "Maximize monthly savings & reduce waste" }}
+                                                
+                                                Provide:
+                                                1. **Monthly Cashflow Breakdown** (Needs, Wants, Savings/Investments)
+                                                2. **Top 3 Cost-Saving Moves** (practical, realistic)
+                                                3. **Goal Achievement Timeline & Weekly Action Plan**
+                                            """.trimIndent()
+                                            toolsViewModel.runFuturisticTool(
+                                                prompt = prompt,
+                                                domainHint = "Wealth & Budget Optimizer AI",
+                                                aiLanguage = aiLanguage
+                                            )
+                                        },
+                                        enabled = budgetIncome.isNotBlank() && toolOutput !is UiState.Loading,
+                                        modifier = Modifier.fillMaxWidth().height(50.dp)
+                                    ) {
+                                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("Optimize My Budget")
+                                    }
+                                }
                             }
-                        )
+                        }
+
+                        else -> item {
+                            Futuristic3DTiltCard(accentColor = CyanAccent) {
+                                Column(
+                                    modifier = Modifier.padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Icon(Icons.Rounded.Lightbulb, contentDescription = null, tint = CyanAccent)
+                                        Text("Idea & Prompt Amplifier", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                    }
+                                    Text(
+                                        "Transform any rough 1-line idea into a complete startup blueprint, viral content script, or master AI prompt.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Row(
+                                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        listOf("Startup / Product Spec", "Viral Video Script", "Master AI Prompt", "Marketing Launch Plan").forEach { target ->
+                                            FilterChip(
+                                                selected = ideaGoal == target,
+                                                onClick = { ideaGoal = target },
+                                                label = { Text(target) }
+                                            )
+                                        }
+                                    }
+                                    OutlinedTextField(
+                                        value = rawIdea,
+                                        onValueChange = { rawIdea = it },
+                                        label = { Text("Your Rough Idea") },
+                                        placeholder = { Text("e.g., App for students to share handwritten notes locally...") },
+                                        minLines = 3,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    Button(
+                                        onClick = {
+                                            val prompt = """
+                                                Amplify this raw idea into an exceptional, execution-ready $ideaGoal:
+                                                Raw Idea: ${rawIdea.trim()}
+                                                
+                                                Include sharp hooks, structured sections, target audience clarity, and immediate next 3 steps.
+                                            """.trimIndent()
+                                            toolsViewModel.runFuturisticTool(
+                                                prompt = prompt,
+                                                domainHint = "Idea & Prompt Amplifier ($ideaGoal)",
+                                                aiLanguage = aiLanguage
+                                            )
+                                        },
+                                        enabled = rawIdea.isNotBlank() && toolOutput !is UiState.Loading,
+                                        modifier = Modifier.fillMaxWidth().height(50.dp)
+                                    ) {
+                                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("Amplify Idea")
+                                    }
+                                }
+                            }
+                        }
                     }
-                    null -> Unit
+
+                    when (val out = toolOutput) {
+                        is UiState.Loading -> item { LoadingThinkingCard(strings.loadingThinking) }
+                        is UiState.Error -> item { ErrorBannerCard(message = out.message) }
+                        is UiState.Success -> item {
+                            AiOutputCard(
+                                title = "Nexora Lab — ${modes[selectedMode]}",
+                                content = out.data,
+                                onSaveToLibrary = {
+                                    val type = if (selectedMode == 3) LibraryItemType.DOCUMENT else LibraryItemType.WRITING
+                                    onSaveToLibrary(type, "Nexora Lab: ${modes[selectedMode]}", out.data)
+                                }
+                            )
+                        }
+                        null -> Unit
+                    }
                 }
             }
         }

@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/ic_samajhai_foreground"
+        android:drawable="@drawable/ic_nexora_foreground_1796990781344"
         android:gravity="center" />
 </layer-list>

@@ -21,8 +21,21 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.json.JSONArray
+import org.json.JSONObject
 
 private const val TAG = "SamajhToolsVM"
+
+data class QuizQuestion(
+    val question: String,
+    val options: List<String>,
+    val correctIndex: Int,
+    val explanation: String
+)
+
+data class QuizDeck(
+    val quizTitle: String,
+    val questions: List<QuizQuestion>
+)
 
 class SamajhToolsViewModel(
     private val firestoreRepo: SamajhFirestoreRepository,
@@ -43,6 +56,9 @@ class SamajhToolsViewModel(
     private val _toolOutput = MutableStateFlow<UiState<String>?>(null)
     val toolOutput: StateFlow<UiState<String>?> = _toolOutput.asStateFlow()
 
+    private val _quizState = MutableStateFlow<UiState<QuizDeck>?>(null)
+    val quizState: StateFlow<UiState<QuizDeck>?> = _quizState.asStateFlow()
+
     private val _voiceHistory = MutableStateFlow<List<Pair<String, String>>>(emptyList())
     val voiceHistory: StateFlow<List<Pair<String, String>>> = _voiceHistory.asStateFlow()
 
@@ -56,6 +72,11 @@ class SamajhToolsViewModel(
         activeJob?.cancel()
         _toolOutput.value = null
         _mediaLoadError.value = null
+    }
+
+    fun resetQuiz() {
+        activeJob?.cancel()
+        _quizState.value = null
     }
 
     fun clearMedia() {
@@ -113,6 +134,107 @@ class SamajhToolsViewModel(
             } catch (e: Exception) {
                 Log.e(TAG, "Text tool error for $feature", e)
                 _toolOutput.value = UiState.Error(e.localizedMessage ?: "AI request failed. Please retry.")
+            }
+        }
+    }
+
+    fun runCodeCopilot(
+        language: String,
+        mode: String,
+        prompt: String,
+        codeSnippet: String,
+        aiLanguage: AiLanguage
+    ) {
+        activeJob?.cancel()
+        activeJob = viewModelScope.launch {
+            _toolOutput.value = UiState.Loading
+            try {
+                val quota = firestoreRepo.checkAndConsumeAiQuota(AiFeatureKey.WRITING).getOrThrow()
+                if (!quota.allowed) {
+                    _toolOutput.value = UiState.Error(
+                        "Daily AI limit reached (${quota.usedToday}/${quota.dailyLimit} on ${quota.planTier.displayName} plan)."
+                    )
+                    return@launch
+                }
+                val buffer = StringBuilder()
+                aiRepo.streamCodeCopilot(language, mode, prompt, codeSnippet, aiLanguage).collect { text ->
+                    buffer.clear()
+                    buffer.append(text)
+                    _toolOutput.value = UiState.Success(text)
+                }
+                if (buffer.isEmpty()) {
+                    _toolOutput.value = UiState.Error("Code Copilot returned no output. Please retry.")
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Code copilot error", e)
+                _toolOutput.value = UiState.Error(e.localizedMessage ?: "Code Copilot failed. Please retry.")
+            }
+        }
+    }
+
+    fun generateQuiz(
+        topic: String,
+        difficulty: String,
+        questionCount: Int,
+        aiLanguage: AiLanguage
+    ) {
+        val cleanTopic = topic.trim()
+        if (cleanTopic.isEmpty()) return
+        activeJob?.cancel()
+        activeJob = viewModelScope.launch {
+            _quizState.value = UiState.Loading
+            try {
+                val quota = firestoreRepo.checkAndConsumeAiQuota(AiFeatureKey.WRITING).getOrThrow()
+                if (!quota.allowed) {
+                    _quizState.value = UiState.Error(
+                        "Daily AI limit reached (${quota.usedToday}/${quota.dailyLimit} on ${quota.planTier.displayName} plan)."
+                    )
+                    return@launch
+                }
+                val jsonString = aiRepo.generateInteractiveQuizJson(
+                    topic = cleanTopic,
+                    difficulty = difficulty,
+                    questionCount = questionCount,
+                    aiLanguage = aiLanguage
+                )
+                val obj = JSONObject(jsonString)
+                val quizTitle = obj.optString("quizTitle", cleanTopic).ifBlank { cleanTopic }
+                val qArr = obj.getJSONArray("questions")
+                val parsedQuestions = buildList {
+                    for (i in 0 until qArr.length()) {
+                        val item = qArr.getJSONObject(i)
+                        val qText = item.optString("question").trim()
+                        val optArr = item.optJSONArray("options") ?: JSONArray()
+                        val options = (0 until optArr.length())
+                            .map { idx -> optArr.optString(idx).trim() }
+                            .filter { it.isNotEmpty() }
+                        val correctIdx = item.optInt("correctIndex", 0)
+                            .coerceIn(0, (options.size - 1).coerceAtLeast(0))
+                        val explanation = item.optString("explanation").trim()
+                        if (qText.isNotEmpty() && options.size >= 2) {
+                            add(
+                                QuizQuestion(
+                                    question = qText,
+                                    options = options,
+                                    correctIndex = correctIdx,
+                                    explanation = explanation
+                                )
+                            )
+                        }
+                    }
+                }
+                if (parsedQuestions.isEmpty()) {
+                    _quizState.value = UiState.Error("Could not build quiz questions. Please try another topic.")
+                } else {
+                    _quizState.value = UiState.Success(QuizDeck(quizTitle = quizTitle, questions = parsedQuestions))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Quiz generator error", e)
+                _quizState.value = UiState.Error(e.localizedMessage ?: "Failed to generate quiz. Please retry.")
             }
         }
     }

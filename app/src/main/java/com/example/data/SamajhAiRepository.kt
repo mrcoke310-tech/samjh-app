@@ -9,6 +9,7 @@ import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.Content
 import com.google.firebase.ai.type.QuotaExceededException
 import com.google.firebase.ai.type.RequestTimeoutException
+import com.google.firebase.ai.type.Schema
 import com.google.firebase.ai.type.ServerException
 import com.google.firebase.ai.type.ThinkingLevel
 import com.google.firebase.ai.type.content
@@ -78,6 +79,14 @@ class SamajhAiRepository {
     ): T {
         val primary = createModel("gemini-4-hydrogen", ThinkingLevel.LOW, systemPrompt)
         val fallback = createModel("gemini-3.5-flash-lite", ThinkingLevel.MINIMAL, systemPrompt)
+        return runPairWithFallback(primary, fallback, block)
+    }
+
+    private suspend fun <T> runPairWithFallback(
+        primary: GenerativeModel,
+        fallback: GenerativeModel,
+        block: suspend (GenerativeModel) -> T
+    ): T {
         try {
             return withTimeout(PRIMARY_TIMEOUT_MS) { block(primary) }
         } catch (e: TimeoutCancellationException) {
@@ -95,7 +104,7 @@ class SamajhAiRepository {
     }
 
     private fun baseSystemInstruction(aiLanguage: AiLanguage, domainHint: String = ""): String = """
-        You are SamajhAI ("Har Mushkil Baat, Ab Asaan"), an intelligent, empathetic, and practical everyday assistant for students, professionals, parents, freelancers, and small business owners.
+        You are Nexora AI ("Next-Gen Intelligence. Effortless Clarity."), a futuristic, empathetic, and practical everyday AI workspace for students, developers, professionals, freelancers, and business owners.
         Language requirement: ${aiLanguage.promptInstruction}
         Accuracy & Honesty: Never fabricate facts, dates, amounts, or text that is not visible or stated. If something in a document or image is blurry, incomplete, or uncertain, clearly state that it is unclear.
         Formatting: Use clean headings, bullet points, and clear practical steps where appropriate.
@@ -127,7 +136,7 @@ class SamajhAiRepository {
             buffer.toString()
         }
         if (fullReply.isBlank()) {
-            throw IllegalStateException("SamajhAI returned an empty response. Please retry.")
+            throw IllegalStateException("Nexora AI returned an empty response. Please retry.")
         }
     }
 
@@ -149,7 +158,7 @@ class SamajhAiRepository {
             buffer.toString()
         }
         if (fullText.isBlank()) {
-            throw IllegalStateException("SamajhAI returned an empty response. Please retry.")
+            throw IllegalStateException("Nexora AI returned an empty response. Please retry.")
         }
     }
 
@@ -210,37 +219,123 @@ class SamajhAiRepository {
         val systemPrompt = baseSystemInstruction(aiLanguage, domainHint)
         val primary = createModel("gemini-4-hydrogen", ThinkingLevel.MEDIUM, systemPrompt)
         val fallback = createModel("gemini-3.5-flash-lite", ThinkingLevel.LOW, systemPrompt)
-        val fullText = try {
-            withTimeout(35_000L) {
-                val buffer = StringBuilder()
-                primary.generateContentStream(prompt).collect { chunk ->
-                    val delta = chunk.text
-                    if (!delta.isNullOrEmpty()) {
-                        buffer.append(delta)
-                        emit(buffer.toString())
-                    }
+        val fullText = runPairWithFallback(primary, fallback) { model ->
+            val buffer = StringBuilder()
+            model.generateContentStream(prompt).collect { chunk ->
+                val delta = chunk.text
+                if (!delta.isNullOrEmpty()) {
+                    buffer.append(delta)
+                    emit(buffer.toString())
                 }
-                buffer.toString()
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            if (e !is TimeoutCancellationException && !isTransientAiFailure(e)) throw e
-            withTimeout(FALLBACK_TIMEOUT_MS) {
-                val buffer = StringBuilder()
-                fallback.generateContentStream(prompt).collect { chunk ->
-                    val delta = chunk.text
-                    if (!delta.isNullOrEmpty()) {
-                        buffer.append(delta)
-                        emit(buffer.toString())
-                    }
-                }
-                buffer.toString()
-            }
+            buffer.toString()
         }
         if (fullText.isBlank()) {
-            throw IllegalStateException("SamajhAI returned an empty futuristic analysis. Please retry.")
+            throw IllegalStateException("Nexora AI returned an empty analysis. Please retry.")
         }
+    }
+
+    fun streamCodeCopilot(
+        language: String,
+        mode: String,
+        prompt: String,
+        codeSnippet: String,
+        aiLanguage: AiLanguage
+    ): Flow<String> = flow {
+        val systemPrompt = baseSystemInstruction(
+            aiLanguage,
+            "You are the Nexora AI Code Copilot. Deliver clean, production-quality $language code for the task '$mode', with concise step-by-step explanation and edge-case notes."
+        )
+        val composedPrompt = buildString {
+            appendLine("Target Language/Stack: $language")
+            appendLine("Action Mode: $mode")
+            appendLine("Task / Question: ${prompt.trim()}")
+            if (codeSnippet.isNotBlank()) {
+                appendLine()
+                appendLine("Provided Code:")
+                appendLine(codeSnippet.trim())
+            }
+        }
+        val fullText = runWithFallback(systemPrompt) { model ->
+            val buffer = StringBuilder()
+            model.generateContentStream(composedPrompt).collect { chunk ->
+                val delta = chunk.text
+                if (!delta.isNullOrEmpty()) {
+                    buffer.append(delta)
+                    emit(buffer.toString())
+                }
+            }
+            buffer.toString()
+        }
+        if (fullText.isBlank()) {
+            throw IllegalStateException("Code Copilot returned an empty response. Please retry.")
+        }
+    }
+
+    suspend fun generateInteractiveQuizJson(
+        topic: String,
+        difficulty: String,
+        questionCount: Int,
+        aiLanguage: AiLanguage
+    ): String {
+        val quizItemSchema = Schema.obj(
+            properties = mapOf(
+                "question" to Schema.string(description = "Clear multiple choice question text"),
+                "options" to Schema.array(
+                    items = Schema.string(),
+                    description = "Exactly 4 answer choices"
+                ),
+                "correctIndex" to Schema.integer(description = "0-based index (0..3) of the correct option"),
+                "explanation" to Schema.string(description = "Concise 1-2 sentence explanation of why the answer is correct")
+            )
+        )
+        val quizSchema = Schema.obj(
+            properties = mapOf(
+                "quizTitle" to Schema.string(description = "Short title of the quiz"),
+                "questions" to Schema.array(
+                    items = quizItemSchema,
+                    description = "List of multiple-choice questions"
+                )
+            )
+        )
+        val systemPrompt = """
+            You are Nexora AI Quiz Architect.
+            Generate accurate, engaging multiple-choice questions with 4 distinct options and a clear explanation.
+            Language requirement: ${aiLanguage.promptInstruction}
+        """.trimIndent()
+
+        fun quizConfig(level: ThinkingLevel) = generationConfig {
+            responseMimeType = "application/json"
+            responseSchema = quizSchema
+            maxOutputTokens = 4096
+            thinkingConfig = thinkingConfig {
+                thinkingLevel = level
+            }
+        }
+
+        val primary = Firebase.ai.generativeModel(
+            modelName = "gemini-4-hydrogen",
+            generationConfig = quizConfig(ThinkingLevel.LOW),
+            systemInstruction = content { text(systemPrompt) }
+        )
+        val fallback = Firebase.ai.generativeModel(
+            modelName = "gemini-3.5-flash-lite",
+            generationConfig = quizConfig(ThinkingLevel.MINIMAL),
+            systemInstruction = content { text(systemPrompt) }
+        )
+
+        val prompt = "Create a $difficulty level quiz on \"$topic\" with exactly $questionCount multiple-choice questions (4 options each)."
+        val jsonString = runPairWithFallback(primary, fallback) { model ->
+            val buffer = StringBuilder()
+            model.generateContentStream(prompt).collect { chunk ->
+                buffer.append(chunk.text.orEmpty())
+            }
+            buffer.toString()
+        }
+        if (jsonString.isBlank()) {
+            throw IllegalStateException("Quiz Arena returned an empty response. Please retry.")
+        }
+        return jsonString
     }
 
     suspend fun generateDailyBriefing(
@@ -269,7 +364,7 @@ class SamajhAiRepository {
         aiLanguage: AiLanguage
     ): String {
         val systemPrompt = """
-            You are the SamajhAI Workflow Architect.
+            You are the Nexora AI Workflow Architect.
             Return ONLY valid raw JSON (no markdown fences, no commentary) as an array of 4 to 6 actionable task objects:
             [{"title":"...","notes":"...","category":"PERSONAL|WORK|STUDY|BILLS|HEALTH|BUSINESS","priority":"LOW|MEDIUM|HIGH"}]
             Keep title <= 90 chars and notes <= 250 chars.

@@ -1,11 +1,13 @@
 package com.example.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,7 +30,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -52,11 +53,13 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.i18n.LocalAppStrings
 import com.example.model.UiLanguage
+import com.example.ui.theme.CyanAccent
 import com.example.ui.theme.DeepPurple
 import com.example.ui.theme.ElectricBlue
 import com.example.utils.DocumentProcessor
@@ -102,20 +105,22 @@ fun SamajhSubTopBar(
         },
         actions = { actions() },
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.background
+            containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.94f)
         )
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LanguageSelectorRow(
     selected: UiLanguage,
     onSelect: (UiLanguage) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    FlowRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         UiLanguage.entries.forEach { lang ->
             FilterChip(
@@ -124,7 +129,8 @@ fun LanguageSelectorRow(
                 label = {
                     Text(
                         text = lang.nativeLabel,
-                        style = MaterialTheme.typography.labelMedium
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1
                     )
                 },
                 modifier = Modifier.testTag("lang_chip_${lang.name.lowercase()}")
@@ -143,26 +149,30 @@ fun DashboardModuleCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    ElevatedCard(
+    Futuristic3DTiltCard(
+        accentColor = accentColor,
+        onClick = onClick,
+        cornerRadius = 20.dp,
         modifier = modifier
             .fillMaxWidth()
             .testTag(tag)
-            .clickable(onClick = onClick),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Box(
                 modifier = Modifier
                     .size(44.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(accentColor.copy(alpha = 0.14f)),
+                    .background(
+                        Brush.linearGradient(
+                            listOf(
+                                accentColor.copy(alpha = 0.22f),
+                                CyanAccent.copy(alpha = 0.14f)
+                            )
+                        )
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -176,7 +186,7 @@ fun DashboardModuleCard(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -192,6 +202,7 @@ fun DashboardModuleCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun QuotaProgressCard(
     used: Long,
@@ -205,20 +216,25 @@ fun QuotaProgressCard(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+        border = BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+        )
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.Center
             ) {
                 Text(
                     text = "${strings.quotaLabel} ($planName)",
-                    style = MaterialTheme.typography.labelLarge
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.align(Alignment.CenterVertically)
                 )
                 TextButton(onClick = onUpgradeClick) {
                     Text("$used / $limit • ${strings.upgradePlan}")
@@ -230,19 +246,21 @@ fun QuotaProgressCard(
                     .fillMaxWidth()
                     .height(8.dp)
                     .clip(CircleShape),
-                color = if (progress >= 0.9f) MaterialTheme.colorScheme.error else ElectricBlue,
+                color = if (progress >= 0.9f) MaterialTheme.colorScheme.error else CyanAccent,
                 trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
             )
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AiOutputCard(
     title: String,
     content: String,
     onSaveToLibrary: (() -> Unit)? = null,
     onRegenerate: (() -> Unit)? = null,
+    contentFontFamily: FontFamily? = null,
     extraActions: @Composable () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -250,12 +268,10 @@ fun AiOutputCard(
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
 
-    ElevatedCard(
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        )
+    Futuristic3DTiltCard(
+        accentColor = ElectricBlue,
+        cornerRadius = 20.dp,
+        modifier = modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -269,17 +285,25 @@ fun AiOutputCard(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
                 extraActions()
             }
             Text(
                 text = content,
-                style = MaterialTheme.typography.bodyMedium
+                style = if (contentFontFamily != null) {
+                    MaterialTheme.typography.bodyMedium.copy(fontFamily = contentFontFamily)
+                } else {
+                    MaterialTheme.typography.bodyMedium
+                }
             )
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 OutlinedButton(
                     onClick = { clipboard.setText(AnnotatedString(content)) },
@@ -299,9 +323,10 @@ fun AiOutputCard(
                 }
             }
             if (onSaveToLibrary != null || onRegenerate != null) {
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (onSaveToLibrary != null) {
                         Button(
@@ -334,14 +359,19 @@ fun LoadingThinkingCard(message: String) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f),
+        border = BorderStroke(1.dp, CyanAccent.copy(alpha = 0.35f))
     ) {
         Row(
             modifier = Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.5.dp)
+            CircularProgressIndicator(
+                modifier = Modifier.size(22.dp),
+                strokeWidth = 2.5.dp,
+                color = CyanAccent
+            )
             Text(text = message, style = MaterialTheme.typography.bodyMedium)
         }
     }
@@ -398,10 +428,11 @@ fun EmptyStateCard(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
     ) {
         Column(
-            modifier = Modifier.padding(28.dp),
+            modifier = Modifier.padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -410,7 +441,7 @@ fun EmptyStateCard(
                     .size(56.dp)
                     .clip(CircleShape)
                     .background(
-                        Brush.linearGradient(listOf(DeepPurple.copy(alpha = 0.15f), ElectricBlue.copy(alpha = 0.15f)))
+                        Brush.linearGradient(listOf(DeepPurple.copy(alpha = 0.2f), CyanAccent.copy(alpha = 0.2f)))
                     ),
                 contentAlignment = Alignment.Center
             ) {

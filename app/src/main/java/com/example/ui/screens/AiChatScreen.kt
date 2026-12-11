@@ -70,6 +70,7 @@ import com.example.model.LibraryItemType
 import com.example.model.UiState
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.ErrorBannerCard
+import com.example.ui.components.LiveCyberHorizonBackground
 import com.example.ui.components.LoadingThinkingCard
 import com.example.ui.theme.DeepPurple
 import com.example.ui.theme.ElectricBlue
@@ -115,16 +116,17 @@ fun AiChatScreen(
         "آج کے دن کی بہتر منصوبہ بندی کیسے کروں؟"
     )
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .imePadding()
-    ) {
-        // Header Bar
-        Surface(
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 1.dp
+    LiveCyberHorizonBackground(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .imePadding()
         ) {
+            // Header Bar
+            Surface(
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                tonalElevation = 1.dp
+            ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -241,7 +243,7 @@ fun AiChatScreen(
                     text = msg.text,
                     isUser = isUser,
                     onCopy = { clipboard.setText(AnnotatedString(msg.text)) },
-                    onShare = { DocumentProcessor.shareText(context, "SamajhAI Reply", msg.text) },
+                    onShare = { DocumentProcessor.shareText(context, "Nexora AI Reply", msg.text) },
                     onSave = { onSaveMessageToLibrary(msg.text) },
                     onRegenerate = if (!isUser && msg == messages.lastOrNull { it.role == "ASSISTANT" }) {
                         { onRegenerate(messages) }
@@ -320,6 +322,7 @@ fun AiChatScreen(
                     )
                 }
             }
+        }
         }
     }
 
