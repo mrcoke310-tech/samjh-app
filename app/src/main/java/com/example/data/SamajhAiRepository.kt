@@ -2,6 +2,8 @@ package com.example.data
 
 import android.graphics.Bitmap
 import android.util.Log
+import com.example.firebase.AppCheckAttestationException
+import com.example.firebase.ensureValidAppCheckToken
 import com.example.model.AiLanguage
 import com.example.utils.AiTextFormatter
 import com.google.firebase.Firebase
@@ -59,13 +61,18 @@ class SamajhAiRepository {
         systemInstruction = content { text(systemPrompt) }
     )
 
+    private fun isAppCheckFailure(e: Exception): Boolean {
+        val message = e.message.orEmpty().lowercase()
+        return "app check" in message || "appcheck" in message
+    }
+
     private fun isTransientAiFailure(e: Exception): Boolean {
         if (e is RequestTimeoutException || e is QuotaExceededException) {
             return true
         }
         if (e is ServerException) {
             val message = e.message.orEmpty().lowercase()
-            if ("app check" in message || NON_TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message)) {
+            if (isAppCheckFailure(e) || NON_TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message)) {
                 return false
             }
             return TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message) ||
@@ -84,6 +91,39 @@ class SamajhAiRepository {
     }
 
     private suspend fun <T> runPairWithFallback(
+        primary: GenerativeModel,
+        fallback: GenerativeModel,
+        block: suspend (GenerativeModel) -> T
+    ): T {
+        ensureValidAppCheckToken(forceRefresh = false).onFailure { err ->
+            throw err
+        }
+        return try {
+            executePair(primary, fallback, block)
+        } catch (e: Exception) {
+            if (!isAppCheckFailure(e)) {
+                throw e
+            }
+            Log.w(TAG, "Server rejected App Check token; force-refreshing token and retrying once", e)
+            val refreshResult = ensureValidAppCheckToken(forceRefresh = true)
+            refreshResult.onFailure { refreshErr ->
+                throw refreshErr
+            }
+            try {
+                executePair(primary, fallback, block)
+            } catch (retryErr: Exception) {
+                if (isAppCheckFailure(retryErr)) {
+                    throw AppCheckAttestationException(
+                        "Firebase App Check rejected this app build (${retryErr.message ?: "invalid token"}). Please update to the latest APK built with Firebase App Check reCAPTCHA configuration.",
+                        retryErr
+                    )
+                }
+                throw retryErr
+            }
+        }
+    }
+
+    private suspend fun <T> executePair(
         primary: GenerativeModel,
         fallback: GenerativeModel,
         block: suspend (GenerativeModel) -> T

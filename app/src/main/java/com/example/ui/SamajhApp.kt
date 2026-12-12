@@ -482,15 +482,6 @@ private fun SamajhAuthenticatedShell(
                                             navigateTop(AppRoutes.CHAT)
                                             mainViewModel.sendChatMessage(prompt, effectiveAiLang, emptyList())
                                         },
-                                        onClaim72hBonus = {
-                                            mainViewModel.claim72hFreeBonus { claimedAt ->
-                                                ReminderScheduler.schedule72hDiamondReminder(
-                                                    context = context,
-                                                    lastClaimMillis = claimedAt,
-                                                    bonusAmount = planSettings.bonus72hDiamonds
-                                                )
-                                            }
-                                        },
                                         onNavigate = { route ->
                                             if (route in topLevelItems.map { it.route }) navigateTop(route)
                                             else navController.navigate(route)

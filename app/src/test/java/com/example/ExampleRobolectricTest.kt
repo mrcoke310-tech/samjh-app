@@ -117,4 +117,27 @@ class ExampleRobolectricTest {
         assertEquals(90.0, inclusive.halfTaxSplit, 0.01)
         assertEquals(1180.0, inclusive.totalAmount, 0.01)
     }
+
+    @Test
+    fun `app check config resource exists and debug secret persists synchronously`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val resId = context.resources.getIdentifier("recaptcha_site_key", "string", context.packageName)
+        assertTrue(resId != 0)
+        assertTrue(context.getString(resId).isNotBlank())
+
+        val launchIntent = android.content.Intent().putExtra(
+            "FIREBASE_APPCHECK_DEBUG_TOKEN",
+            "00000000-0000-4000-8000-000000000001"
+        )
+        com.example.firebase.configureAppCheck(context, launchIntent)
+        val persistenceKey = com.google.firebase.FirebaseApp.getInstance().persistenceKey
+        val prefs = context.getSharedPreferences(
+            "com.google.firebase.appcheck.debug.store.$persistenceKey",
+            Context.MODE_PRIVATE
+        )
+        assertEquals(
+            "00000000-0000-4000-8000-000000000001",
+            prefs.getString("com.google.firebase.appcheck.debug.DEBUG_SECRET", null)
+        )
+    }
 }

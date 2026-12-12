@@ -1,10 +1,5 @@
 package com.example.ui.screens
 
-import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -22,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
@@ -37,7 +31,6 @@ import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.Campaign
-import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
@@ -62,7 +55,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -78,16 +70,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import com.example.i18n.LocalAppStrings
 import com.example.model.AiFeatureKey
 import com.example.model.Announcement
-import com.example.model.NexoraEconomy
 import com.example.model.PlanSettings
 import com.example.model.PlanTier
 import com.example.model.PlannerTask
@@ -103,7 +92,6 @@ import com.example.ui.components.ErrorBannerCard
 import com.example.ui.components.Futuristic3DTiltCard
 import com.example.ui.components.FuturisticHudBadge
 import com.example.ui.components.LanguageSelectorRow
-import com.example.ui.components.Live3DDiamondIcon
 import com.example.ui.components.Live3DNeuralOrb
 import com.example.ui.components.LiveCyberHorizonBackground
 import com.example.ui.components.LoadingThinkingCard
@@ -168,11 +156,9 @@ fun DashboardScreen(
     onDismissDecisionBanner: (String) -> Unit,
     onGenerateDailyBriefing: () -> Unit,
     onQuickChatPrompt: (String) -> Unit,
-    onClaim72hBonus: () -> Unit,
     onNavigate: (String) -> Unit
 ) {
     val strings = LocalAppStrings.current
-    val context = LocalContext.current
     val displayName = profile?.displayName?.ifBlank { "Friend" } ?: "Friend"
     val tier = PlanTier.fromRaw(profile?.planTier)
     val diamondBalance = profile?.diamondBalance ?: tier.defaultDiamonds
@@ -186,12 +172,6 @@ fun DashboardScreen(
     val activeRemindersCount = reminders.count { !it.completed }
 
     var searchQuery by remember { mutableStateOf("") }
-
-    val notifPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { _ ->
-        onClaim72hBonus()
-    }
 
     val quickPrompts = listOf(
         "Study Plan" to "Help me create a focused 3-hour study timetable for today with short breaks.",
@@ -533,101 +513,6 @@ fun DashboardScreen(
                         diamonds = diamondBalance,
                         onUpgradeClick = { onNavigate(AppRoutes.SUBSCRIPTION) }
                     )
-                }
-
-                // 72-Hour Free Diamond Chest & Quick Shortcuts (Share is in Profile/Settings; full Coupon menu in Coupons tab)
-                item {
-                    val lastClaim = profile?.last72hBonusAtMillis ?: 0L
-                    val now = System.currentTimeMillis()
-                    val unlockAt = lastClaim + NexoraEconomy.BONUS_72H_INTERVAL_MS
-                    val isBonusReady = lastClaim == 0L || now >= unlockAt
-                    val remainingMs = (unlockAt - now).coerceAtLeast(0L)
-                    val hoursLeft = remainingMs / 3_600_000L
-                    val minsLeft = (remainingMs % 3_600_000L) / 60_000L
-
-                    Futuristic3DTiltCard(accentColor = DiamondGoldBright) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Live3DDiamondIcon(
-                                    size = 42.dp,
-                                    primaryColor = AuroraCyan,
-                                    highlightColor = DiamondGoldBright
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "72-Hour Free Diamond Chest",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = if (isBonusReady) {
-                                            "Ready now! Claim +${planSettings.bonus72hDiamonds} free Diamonds (resets every 72 hours)."
-                                        } else {
-                                            "Next free +${planSettings.bonus72hDiamonds} ◆ chest opens in ${hoursLeft}h ${minsLeft}m"
-                                        },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Button(
-                                    onClick = {
-                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                            val granted = ContextCompat.checkSelfPermission(
-                                                context,
-                                                Manifest.permission.POST_NOTIFICATIONS
-                                            ) == PackageManager.PERMISSION_GRANTED
-                                            if (!granted) {
-                                                notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                                return@Button
-                                            }
-                                        }
-                                        onClaim72hBonus()
-                                    },
-                                    enabled = isBonusReady,
-                                    modifier = Modifier.testTag("claim_72h_bonus_button")
-                                ) {
-                                    Icon(Icons.Rounded.CardGiftcard, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(if (isBonusReady) "Claim" else "${hoursLeft}h")
-                                }
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                OutlinedButton(
-                                    onClick = { onNavigate(AppRoutes.COUPONS) },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("dashboard_open_coupons_button")
-                                ) {
-                                    Icon(Icons.Rounded.ConfirmationNumber, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Coupons Menu", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                                OutlinedButton(
-                                    onClick = { onNavigate(AppRoutes.GST_CALCULATOR) },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("dashboard_open_gst_button")
-                                ) {
-                                    Icon(Icons.Rounded.Calculate, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("GST Calc", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                            }
-                        }
-                    }
                 }
 
                 item {
