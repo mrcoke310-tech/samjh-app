@@ -59,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.i18n.LocalAppStrings
+import com.example.model.AiFeatureKey
 import com.example.model.AiLanguage
 import com.example.model.LibraryItemType
 import com.example.model.UiState
@@ -69,9 +70,9 @@ import com.example.ui.components.Hologram3DHeaderBanner
 import com.example.ui.components.LiveCyberHorizonBackground
 import com.example.ui.components.LoadingThinkingCard
 import com.example.ui.components.SamajhSubTopBar
-import com.example.ui.theme.CyanAccent
-import com.example.ui.theme.DeepPurple
-import com.example.ui.theme.ElectricBlue
+import com.example.ui.theme.AuroraCyan
+import com.example.ui.theme.AuroraJade
+import com.example.ui.theme.CelestialAzure
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.RoseError
@@ -127,7 +128,7 @@ fun QuizArenaScreen(
                         badge = "QUIZ PRACTICE • 3D LIVE",
                         title = "Practice Any Subject",
                         subtitle = "Pick a topic, tap answers, and see your live score and explanations right away.",
-                        accentColor = CyanAccent,
+                        accentColor = AuroraCyan,
                         steps = listOf("Pick topic", "Choose level", "Start Quiz"),
                         isActive = quizState is UiState.Loading,
                         orbSize = 68.dp
@@ -135,7 +136,7 @@ fun QuizArenaScreen(
                 }
 
                 item {
-                    Futuristic3DTiltCard(accentColor = DeepPurple) {
+                    Futuristic3DTiltCard(accentColor = AuroraJade) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -205,7 +206,7 @@ fun QuizArenaScreen(
                             ) {
                                 Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text("Launch Interactive Quiz")
+                                Text("Launch Interactive Quiz (◆ ${AiFeatureKey.QUIZ.diamondCost})")
                             }
                         }
                     }
@@ -235,7 +236,7 @@ fun QuizArenaScreen(
                         val scoreProgress = if (total > 0) answeredCount.toFloat() / total.toFloat() else 0f
 
                         item {
-                            Futuristic3DTiltCard(accentColor = ElectricBlue) {
+                            Futuristic3DTiltCard(accentColor = CelestialAzure) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -256,7 +257,7 @@ fun QuizArenaScreen(
                                         Text(
                                             text = "Score: $correctCount / $total",
                                             style = MaterialTheme.typography.labelLarge,
-                                            color = CyanAccent,
+                                            color = AuroraCyan,
                                             fontWeight = FontWeight.Bold
                                         )
                                     }
@@ -275,7 +276,7 @@ fun QuizArenaScreen(
 
                         itemsIndexed(deck.questions) { qIndex, q ->
                             val picked = selectedAnswers[qIndex]
-                            Futuristic3DTiltCard(accentColor = if (picked != null) ElectricBlue else CyanAccent) {
+                            Futuristic3DTiltCard(accentColor = if (picked != null) CelestialAzure else AuroraCyan) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -458,7 +459,7 @@ fun CodeCopilotScreen(
                         badge = "CODE HELPER • 3D COPILOT",
                         title = strings.featCodeCopilot,
                         subtitle = "Write new code, fix errors, or understand confusing code in plain language.",
-                        accentColor = ElectricBlue,
+                        accentColor = CelestialAzure,
                         steps = listOf("Pick language", "Pick mode", "Describe task"),
                         isActive = toolOutput is UiState.Loading,
                         orbSize = 66.dp
@@ -466,7 +467,7 @@ fun CodeCopilotScreen(
                 }
 
                 item {
-                    Futuristic3DTiltCard(accentColor = ElectricBlue) {
+                    Futuristic3DTiltCard(accentColor = CelestialAzure) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -544,7 +545,7 @@ fun CodeCopilotScreen(
                             ) {
                                 Icon(Icons.Rounded.Code, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text("Run $selectedLang Copilot")
+                                Text("Run $selectedLang Copilot (◆ ${AiFeatureKey.CODE.diamondCost})")
                             }
                         }
                     }

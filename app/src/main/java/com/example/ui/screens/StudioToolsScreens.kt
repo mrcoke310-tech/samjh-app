@@ -90,9 +90,10 @@ import com.example.ui.components.Live3DNeuralOrb
 import com.example.ui.components.LiveCyberHorizonBackground
 import com.example.ui.components.LoadingThinkingCard
 import com.example.ui.components.SamajhSubTopBar
-import com.example.ui.theme.CyanAccent
-import com.example.ui.theme.DeepPurple
-import com.example.ui.theme.ElectricBlue
+import com.example.ui.theme.AuroraCyan
+import com.example.ui.theme.AuroraJade
+import com.example.ui.theme.CelestialAzure
+import com.example.ui.theme.DiamondGoldBright
 import com.example.ui.theme.EmeraldSuccess
 import com.example.viewmodel.SamajhToolsViewModel
 import java.util.Locale
@@ -101,15 +102,15 @@ import java.util.Locale
 fun StudioHubScreen(onNavigate: (String) -> Unit) {
     val strings = LocalAppStrings.current
     val items = listOf(
-        DashboardTile("Pro AI Lab", "6 Smart Tools • Decisions, Tasks, Pitch, Contracts, Budget & Ideas", Icons.Rounded.Bolt, Color(0xFF7C3AED), "hub_futuristic", AppRoutes.FUTURISTIC_LAB),
-        DashboardTile(strings.featQuizArena, strings.featQuizArenaSub, Icons.Rounded.Quiz, CyanAccent, "hub_quiz", AppRoutes.QUIZ_ARENA),
-        DashboardTile(strings.featCodeCopilot, strings.featCodeCopilotSub, Icons.Rounded.Code, ElectricBlue, "hub_code", AppRoutes.CODE_COPILOT),
-        DashboardTile(strings.featDocAnalyzer, strings.featDocAnalyzerSub, Icons.Rounded.Description, ElectricBlue, "hub_doc", AppRoutes.DOCUMENT_ANALYZER),
-        DashboardTile(strings.featPdfTools, strings.featPdfToolsSub, Icons.Rounded.PictureAsPdf, Color(0xFFDC2626), "hub_pdf", AppRoutes.PDF_TOOLS),
-        DashboardTile(strings.featImageAnalyzer, strings.featImageAnalyzerSub, Icons.Rounded.ImageSearch, CyanAccent, "hub_image", AppRoutes.IMAGE_ANALYZER),
-        DashboardTile(strings.featWritingStudio, strings.featWritingStudioSub, Icons.Rounded.EditNote, DeepPurple, "hub_writing", AppRoutes.WRITING_STUDIO),
-        DashboardTile(strings.featTranslator, strings.featTranslatorSub, Icons.Rounded.Translate, EmeraldSuccess, "hub_translator", AppRoutes.TRANSLATOR),
-        DashboardTile(strings.featVoiceAssistant, strings.featVoiceAssistantSub, Icons.Rounded.Mic, Color(0xFF0284C7), "hub_voice", AppRoutes.VOICE_ASSISTANT),
+        DashboardTile("Pro AI Lab", "6 Smart Tools • Decisions, Tasks, Pitch, Contracts, Budget & Ideas", Icons.Rounded.Bolt, DiamondGoldBright, "hub_futuristic", AppRoutes.FUTURISTIC_LAB, AiFeatureKey.FUTURISTIC.diamondCost),
+        DashboardTile(strings.featQuizArena, strings.featQuizArenaSub, Icons.Rounded.Quiz, AuroraCyan, "hub_quiz", AppRoutes.QUIZ_ARENA, AiFeatureKey.QUIZ.diamondCost),
+        DashboardTile(strings.featCodeCopilot, strings.featCodeCopilotSub, Icons.Rounded.Code, CelestialAzure, "hub_code", AppRoutes.CODE_COPILOT, AiFeatureKey.CODE.diamondCost),
+        DashboardTile(strings.featDocAnalyzer, strings.featDocAnalyzerSub, Icons.Rounded.Description, CelestialAzure, "hub_doc", AppRoutes.DOCUMENT_ANALYZER, AiFeatureKey.DOCUMENT.diamondCost),
+        DashboardTile(strings.featPdfTools, strings.featPdfToolsSub, Icons.Rounded.PictureAsPdf, Color(0xFFDC2626), "hub_pdf", AppRoutes.PDF_TOOLS, AiFeatureKey.PDF.diamondCost),
+        DashboardTile(strings.featImageAnalyzer, strings.featImageAnalyzerSub, Icons.Rounded.ImageSearch, AuroraCyan, "hub_image", AppRoutes.IMAGE_ANALYZER, AiFeatureKey.IMAGE.diamondCost),
+        DashboardTile(strings.featWritingStudio, strings.featWritingStudioSub, Icons.Rounded.EditNote, AuroraJade, "hub_writing", AppRoutes.WRITING_STUDIO, AiFeatureKey.WRITING.diamondCost),
+        DashboardTile(strings.featTranslator, strings.featTranslatorSub, Icons.Rounded.Translate, EmeraldSuccess, "hub_translator", AppRoutes.TRANSLATOR, AiFeatureKey.TRANSLATOR.diamondCost),
+        DashboardTile(strings.featVoiceAssistant, strings.featVoiceAssistantSub, Icons.Rounded.Mic, CelestialAzure, "hub_voice", AppRoutes.VOICE_ASSISTANT, AiFeatureKey.VOICE.diamondCost),
         DashboardTile(strings.featSavedHistory, strings.featSavedHistorySub, Icons.Rounded.Bookmarks, Color(0xFF0D9488), "hub_library", AppRoutes.LIBRARY)
     )
 
@@ -132,10 +133,10 @@ fun StudioHubScreen(onNavigate: (String) -> Unit) {
             ) {
                 item {
                     Hologram3DHeaderBanner(
-                        badge = "NEXORA 2090 • STUDIO",
+                        badge = "NEXORA AI • STUDIO",
                         title = "All AI Tools in One Place",
                         subtitle = "Pick any card below — every tool is guided step by step and super easy to use.",
-                        accentColor = CyanAccent,
+                        accentColor = AuroraCyan,
                         steps = listOf("Tap a tool", "Enter text or file", "Get instant AI result"),
                         orbSize = 68.dp
                     )
@@ -155,6 +156,7 @@ fun StudioHubScreen(onNavigate: (String) -> Unit) {
                                 accentColor = tile.color,
                                 tag = tile.tag,
                                 phaseSeed = (rowIdx * columns + colIdx) * 0.7f,
+                                diamondCost = tile.diamondCost,
                                 onClick = { onNavigate(tile.route) },
                                 modifier = Modifier.weight(1f)
                             )
@@ -234,7 +236,7 @@ fun WritingStudioScreen(
                         badge = "EASY WRITER • 3D STUDIO",
                         title = strings.featWritingStudio,
                         subtitle = "Create ready-to-send emails, CVs, applications, or posts in seconds.",
-                        accentColor = DeepPurple,
+                        accentColor = AuroraJade,
                         steps = listOf("Pick template", "Add short details", "Tap Generate"),
                         isActive = toolOutput is UiState.Loading,
                         orbSize = 66.dp
@@ -242,7 +244,7 @@ fun WritingStudioScreen(
                 }
 
                 item {
-                    Futuristic3DTiltCard(accentColor = DeepPurple) {
+                    Futuristic3DTiltCard(accentColor = AuroraJade) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -329,7 +331,7 @@ fun WritingStudioScreen(
                             ) {
                                 Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text("Write $selectedTemplate")
+                                Text("Write $selectedTemplate (◆ ${AiFeatureKey.WRITING.diamondCost})")
                             }
                         }
                     }
@@ -508,7 +510,7 @@ fun TranslatorScreen(
                             ) {
                                 Icon(Icons.Rounded.Translate, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text("Translate to $targetLang")
+                                Text("Translate to $targetLang (◆ ${AiFeatureKey.TRANSLATOR.diamondCost})")
                             }
                         }
                     }
@@ -624,7 +626,7 @@ fun VoiceAssistantScreen(
         topBar = {
             SamajhSubTopBar(
                 title = strings.featVoiceAssistant,
-                subtitle = "Hands-free 3D Voice Core",
+                subtitle = "Hands-free 3D Voice Core • ◆ ${AiFeatureKey.VOICE.diamondCost} per query",
                 onBack = onBack,
                 actions = {
                     Row(

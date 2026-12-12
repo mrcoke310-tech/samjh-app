@@ -85,9 +85,9 @@ import com.example.ui.components.Hologram3DHeaderBanner
 import com.example.ui.components.LiveCyberHorizonBackground
 import com.example.ui.components.LoadingThinkingCard
 import com.example.ui.components.SamajhSubTopBar
-import com.example.ui.theme.CyanAccent
-import com.example.ui.theme.DeepPurple
-import com.example.ui.theme.ElectricBlue
+import com.example.ui.theme.AuroraCyan
+import com.example.ui.theme.AuroraJade
+import com.example.ui.theme.CelestialAzure
 import com.example.ui.theme.EmeraldSuccess
 import com.example.utils.DocumentProcessor
 import com.example.viewmodel.SamajhToolsViewModel
@@ -195,7 +195,7 @@ fun FuturisticLabScreen(
                         badge = "PRO AI LAB • 6 ENGINES",
                         title = "Smart Pro Workspace",
                         subtitle = "Tap any tool below for clear step-by-step plans, budget breakdowns, or contract checks.",
-                        accentColor = DeepPurple,
+                        accentColor = AuroraJade,
                         steps = listOf("Pick a tool", "Enter details", "Get full plan"),
                         isActive = toolOutput is UiState.Loading,
                         orbSize = 72.dp
@@ -274,7 +274,7 @@ fun FuturisticLabScreen(
 
                     when (selectedMode) {
                         0 -> item {
-                            Futuristic3DTiltCard(accentColor = DeepPurple) {
+                            Futuristic3DTiltCard(accentColor = AuroraJade) {
                                 Column(
                                     modifier = Modifier.padding(16.dp),
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -312,11 +312,11 @@ fun FuturisticLabScreen(
                                                 DECISION: ${decisionTopic.trim()}
                                                 CONSTRAINTS: ${decisionConstraints.ifBlank { "None specified" }}
                                                 
-                                                Format clearly with:
-                                                1. **Strategist (Upside & Opportunity)**
-                                                2. **Risk Officer (Hidden Traps, Costs & Mitigation)**
-                                                3. **Execution Coach (First 7 Days & 30-Day Milestones)**
-                                                4. **Final Verdict & Confidence Score**
+                                                Format clearly with clean plain-text headings:
+                                                1. STRATEGIST (Upside & Opportunity)
+                                                2. RISK OFFICER (Hidden Traps, Costs & Mitigation)
+                                                3. EXECUTION COACH (First 7 Days & 30-Day Milestones)
+                                                4. FINAL VERDICT & CONFIDENCE SCORE
                                             """.trimIndent()
                                             toolsViewModel.runFuturisticTool(
                                                 prompt = prompt,
@@ -329,14 +329,14 @@ fun FuturisticLabScreen(
                                     ) {
                                         Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Spacer(Modifier.width(8.dp))
-                                        Text("Run Multi-Agent Council")
+                                        Text("Run Multi-Agent Council (◆ ${AiFeatureKey.FUTURISTIC.diamondCost})")
                                     }
                                 }
                             }
                         }
 
                         1 -> item {
-                            Futuristic3DTiltCard(accentColor = ElectricBlue) {
+                            Futuristic3DTiltCard(accentColor = CelestialAzure) {
                                 Column(
                                     modifier = Modifier.padding(16.dp),
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -376,7 +376,7 @@ fun FuturisticLabScreen(
                                         ) {
                                             Icon(Icons.Rounded.Bolt, contentDescription = null, modifier = Modifier.size(18.dp))
                                             Spacer(Modifier.width(6.dp))
-                                            Text("Auto-Build Planner")
+                                            Text("Auto-Build Planner (◆ ${AiFeatureKey.FUTURISTIC.diamondCost})")
                                         }
                                         OutlinedButton(
                                             onClick = onNavigateToPlanner,
@@ -390,7 +390,7 @@ fun FuturisticLabScreen(
                         }
 
                         2 -> item {
-                            Futuristic3DTiltCard(accentColor = CyanAccent) {
+                            Futuristic3DTiltCard(accentColor = AuroraCyan) {
                                 Column(
                                     modifier = Modifier.padding(16.dp),
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -430,11 +430,11 @@ fun FuturisticLabScreen(
                                                 Act as an elite Negotiation Coach & Counterpart Simulator ($pitchOpponent).
                                                 User situation/pitch: ${pitchScenario.trim()}
                                                 
-                                                Deliver:
-                                                1. **Likely Counterpart Reaction & Toughest Objections**
-                                                2. **Word-for-Word Winning Response Script** (respectful, persuasive, high-trust)
-                                                3. **Walk-Away Floor & Anchor Strategy**
-                                                4. **Pitch Strength Score (1-10) & 3 Instant Upgrades**
+                                                Deliver in clean plain text without asterisks:
+                                                1. LIKELY COUNTERPART REACTION & TOUGHEST OBJECTIONS
+                                                2. WORD-FOR-WORD WINNING RESPONSE SCRIPT (respectful, persuasive, high-trust)
+                                                3. WALK-AWAY FLOOR & ANCHOR STRATEGY
+                                                4. PITCH STRENGTH SCORE (1-10) & 3 INSTANT UPGRADES
                                             """.trimIndent()
                                             toolsViewModel.runFuturisticTool(
                                                 prompt = prompt,
@@ -447,7 +447,7 @@ fun FuturisticLabScreen(
                                     ) {
                                         Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Spacer(Modifier.width(8.dp))
-                                        Text("Simulate & Coach Me")
+                                        Text("Simulate & Coach Me (◆ ${AiFeatureKey.FUTURISTIC.diamondCost})")
                                     }
                                 }
                             }
@@ -561,11 +561,11 @@ fun FuturisticLabScreen(
                                                 Never invent numbers or clauses not visible in the document; state clearly if any portion is blurry or missing.
                                                 User focus: ${contractFocus.ifBlank { "Full risk & fairness audit" }}
                                                 
-                                                Structure output as:
-                                                - **RED FLAGS (High Risk / Hidden Traps / Unfair Clauses)**
-                                                - **AMBER ITEMS (Clarify Before Signing / Ambiguous Terms)**
-                                                - **GREEN / VERIFIED ITEMS (Amounts, Dates, Parties & Fair Protections)**
-                                                - **Suggested Revisions or Questions to Ask**
+                                                Structure output in clean plain text without asterisks:
+                                                • RED FLAGS (High Risk / Hidden Traps / Unfair Clauses)
+                                                • AMBER ITEMS (Clarify Before Signing / Ambiguous Terms)
+                                                • GREEN / VERIFIED ITEMS (Amounts, Dates, Parties & Fair Protections)
+                                                • SUGGESTED REVISIONS OR QUESTIONS TO ASK
                                             """.trimIndent()
                                             toolsViewModel.runMultimodalTool(
                                                 feature = AiFeatureKey.FUTURISTIC,
@@ -579,7 +579,7 @@ fun FuturisticLabScreen(
                                     ) {
                                         Icon(Icons.Rounded.Gavel, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Spacer(Modifier.width(8.dp))
-                                        Text("Scan Document for Risks")
+                                        Text("Scan Document for Risks (◆ ${AiFeatureKey.FUTURISTIC.diamondCost})")
                                     }
                                 }
                             }
@@ -632,10 +632,10 @@ fun FuturisticLabScreen(
                                                 Expenses: ${budgetExpenses.trim()}
                                                 Goal: ${budgetGoal.ifBlank { "Maximize monthly savings & reduce waste" }}
                                                 
-                                                Provide:
-                                                1. **Monthly Cashflow Breakdown** (Needs, Wants, Savings/Investments)
-                                                2. **Top 3 Cost-Saving Moves** (practical, realistic)
-                                                3. **Goal Achievement Timeline & Weekly Action Plan**
+                                                Provide in clean plain text without asterisks:
+                                                1. MONTHLY CASHFLOW BREAKDOWN (Needs, Wants, Savings/Investments)
+                                                2. TOP 3 COST-SAVING MOVES (practical, realistic)
+                                                3. GOAL ACHIEVEMENT TIMELINE & WEEKLY ACTION PLAN
                                             """.trimIndent()
                                             toolsViewModel.runFuturisticTool(
                                                 prompt = prompt,
@@ -648,20 +648,20 @@ fun FuturisticLabScreen(
                                     ) {
                                         Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Spacer(Modifier.width(8.dp))
-                                        Text("Optimize My Budget")
+                                        Text("Optimize My Budget (◆ ${AiFeatureKey.FUTURISTIC.diamondCost})")
                                     }
                                 }
                             }
                         }
 
                         else -> item {
-                            Futuristic3DTiltCard(accentColor = CyanAccent) {
+                            Futuristic3DTiltCard(accentColor = AuroraCyan) {
                                 Column(
                                     modifier = Modifier.padding(16.dp),
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Icon(Icons.Rounded.Lightbulb, contentDescription = null, tint = CyanAccent)
+                                        Icon(Icons.Rounded.Lightbulb, contentDescription = null, tint = AuroraCyan)
                                         Text("Idea & Prompt Amplifier", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                     }
                                     Text(
@@ -708,7 +708,7 @@ fun FuturisticLabScreen(
                                     ) {
                                         Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Spacer(Modifier.width(8.dp))
-                                        Text("Amplify Idea")
+                                        Text("Amplify Idea (◆ ${AiFeatureKey.FUTURISTIC.diamondCost})")
                                     }
                                 }
                             }

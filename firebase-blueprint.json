@@ -16,6 +16,11 @@
         "dailyAiCount": { "type": "integer" },
         "dailyResetDate": { "type": "string", "description": "YYYY-MM-DD" },
         "totalAiCount": { "type": "integer" },
+        "diamondBalance": { "type": "integer", "description": "User Diamond token balance" },
+        "last72hBonusAtMillis": { "type": "integer", "description": "Epoch millis of last 72h free Diamond claim" },
+        "shareRewardCount": { "type": "integer", "description": "Number of share rewards claimed" },
+        "lastShareDate": { "type": "string", "description": "YYYY-MM-DD of last share reward claim" },
+        "lastCouponCode": { "type": "string", "description": "Most recently redeemed coupon code" },
         "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
         "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
       },
@@ -107,7 +112,7 @@
       "type": "object",
       "properties": {
         "userId": { "type": "string" },
-        "feature": { "type": "string", "enum": ["CHAT", "DOCUMENT", "PDF", "IMAGE", "WRITING", "TRANSLATOR", "VOICE", "FUTURISTIC"] },
+        "feature": { "type": "string", "enum": ["CHAT", "DOCUMENT", "PDF", "IMAGE", "WRITING", "TRANSLATOR", "VOICE", "QUIZ", "CODE", "FUTURISTIC"] },
         "dateKey": { "type": "string" },
         "count": { "type": "integer" },
         "createdAt": { "type": "string", "format": "date-time" }
@@ -152,6 +157,11 @@
         "freeDailyLimit": { "type": "integer" },
         "proDailyLimit": { "type": "integer" },
         "premiumDailyLimit": { "type": "integer" },
+        "freeMonthlyDiamonds": { "type": "integer" },
+        "proPackageDiamonds": { "type": "integer" },
+        "premiumPackageDiamonds": { "type": "integer" },
+        "bonus72hDiamonds": { "type": "integer" },
+        "shareRewardDiamonds": { "type": "integer" },
         "maxFileSizeMb": { "type": "integer" },
         "proPricePkr": { "type": "integer" },
         "premiumPricePkr": { "type": "integer" },
@@ -197,6 +207,34 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["userId", "userName", "userEmail", "requestedPlan", "paymentMethod", "amountPkr", "senderAccount", "transactionRef", "notes", "status", "adminNote", "createdAt", "updatedAt"]
+    },
+    "CouponCode": {
+      "title": "CouponCode",
+      "description": "Admin-managed promo coupon awarding Diamonds.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string" },
+        "diamondReward": { "type": "integer" },
+        "maxUses": { "type": "integer" },
+        "usedCount": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "diamondReward", "maxUses", "usedCount", "active", "createdBy", "createdAt", "updatedAt"]
+    },
+    "CouponRedemption": {
+      "title": "CouponRedemption",
+      "description": "Single-use coupon redemption receipt per user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "code": { "type": "string" },
+        "diamondReward": { "type": "integer" },
+        "redeemedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "code", "diamondReward", "redeemedAt"]
     }
   },
   "firestore": {
@@ -247,6 +285,14 @@
     "/upgrade_requests/{requestId}": {
       "schema": { "$ref": "#/entities/UpgradeRequest" },
       "description": "Server-verified payment requests for Easypaisa, JazzCash, and Debit Card checkout"
+    },
+    "/users/{userId}/couponRedemptions/{code}": {
+      "schema": { "$ref": "#/entities/CouponRedemption" },
+      "description": "Single-use coupon redemption records per user"
+    },
+    "/coupons/{code}": {
+      "schema": { "$ref": "#/entities/CouponCode" },
+      "description": "Admin promo coupon codes for Diamond rewards"
     }
   }
 }

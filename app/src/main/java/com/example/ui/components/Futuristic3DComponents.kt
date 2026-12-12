@@ -55,9 +55,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.example.ui.theme.CyanAccent
-import com.example.ui.theme.DeepPurple
-import com.example.ui.theme.ElectricBlue
+import com.example.ui.theme.AuroraCyan
+import com.example.ui.theme.AuroraJade
+import com.example.ui.theme.CelestialAzure
+import com.example.ui.theme.DiamondGoldBright
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -168,8 +169,8 @@ fun Live3DNeuralOrb(
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    CyanAccent.copy(alpha = if (isActivePulse) 0.48f else 0.30f),
-                    DeepPurple.copy(alpha = 0.24f),
+                    AuroraCyan.copy(alpha = if (isActivePulse) 0.48f else 0.30f),
+                    CelestialAzure.copy(alpha = 0.24f),
                     Color.Transparent
                 ),
                 center = Offset(cx, cy),
@@ -206,8 +207,8 @@ fun Live3DNeuralOrb(
             brush = Brush.radialGradient(
                 colors = listOf(
                     Color.White.copy(alpha = 0.92f),
-                    CyanAccent.copy(alpha = 0.74f),
-                    DeepPurple.copy(alpha = 0.48f),
+                    AuroraCyan.copy(alpha = 0.74f),
+                    AuroraJade.copy(alpha = 0.50f),
                     Color.Transparent
                 ),
                 center = Offset(cx - radius * 0.14f, cy - radius * 0.16f),
@@ -224,7 +225,7 @@ fun Live3DNeuralOrb(
             val b = projectedNodes[j]
             val avgDepth = ((a.sz + b.sz) * 0.5f + 1.2f) / 2.4f
             val alpha = avgDepth.coerceIn(0.12f, 0.80f)
-            val edgeColor = if ((i + j) % 2 == 0) CyanAccent else DeepPurple
+            val edgeColor = if ((i + j) % 2 == 0) AuroraCyan else CelestialAzure
             drawLine(
                 color = edgeColor.copy(alpha = alpha),
                 start = Offset(a.sx, a.sy),
@@ -239,7 +240,7 @@ fun Live3DNeuralOrb(
             val b = projectedRingA[(k + 1) % projectedRingA.size]
             val alpha = (((a.sz + b.sz) * 0.5f + 1.3f) / 2.6f).coerceIn(0.14f, 0.85f)
             drawLine(
-                color = CyanAccent.copy(alpha = alpha * 0.78f),
+                color = AuroraCyan.copy(alpha = alpha * 0.78f),
                 start = Offset(a.sx, a.sy),
                 end = Offset(b.sx, b.sy),
                 strokeWidth = 1.6f * alpha + 0.5f
@@ -252,7 +253,7 @@ fun Live3DNeuralOrb(
             val b = projectedRingB[(k + 1) % projectedRingB.size]
             val alpha = (((a.sz + b.sz) * 0.5f + 1.3f) / 2.6f).coerceIn(0.12f, 0.75f)
             drawLine(
-                color = ElectricBlue.copy(alpha = alpha * 0.72f),
+                color = CelestialAzure.copy(alpha = alpha * 0.72f),
                 start = Offset(a.sx, a.sy),
                 end = Offset(b.sx, b.sy),
                 strokeWidth = 1.4f * alpha + 0.5f
@@ -261,7 +262,7 @@ fun Live3DNeuralOrb(
 
         val beaconA = projectedRingA.first()
         val beaconB = projectedRingB[projectedRingB.size / 2]
-        listOf(beaconA to CyanAccent, beaconB to Color(0xFFA78BFA)).forEach { (node, color) ->
+        listOf(beaconA to AuroraCyan, beaconB to DiamondGoldBright).forEach { (node, color) ->
             drawCircle(
                 color = color.copy(alpha = 0.48f),
                 radius = 5.5f * node.scale,
@@ -277,9 +278,9 @@ fun Live3DNeuralOrb(
         projectedNodes.sortedBy { it.sz }.forEach { node ->
             val depthAlpha = ((node.sz + 1.1f) / 2.2f).coerceIn(0.25f, 1f)
             val nodeColor = when (node.idx % 3) {
-                0 -> CyanAccent
-                1 -> ElectricBlue
-                else -> Color(0xFFC4B5FD)
+                0 -> AuroraCyan
+                1 -> CelestialAzure
+                else -> DiamondGoldBright
             }
             drawCircle(
                 color = nodeColor.copy(alpha = depthAlpha),
@@ -360,7 +361,7 @@ fun Hologram3DModuleIcon(
                 brush = Brush.radialGradient(
                     colors = listOf(
                         accentColor.copy(alpha = 0.34f),
-                        CyanAccent.copy(alpha = 0.14f),
+                        AuroraCyan.copy(alpha = 0.14f),
                         Color.Transparent
                     ),
                     center = Offset(cx, cy),
@@ -405,7 +406,7 @@ fun Hologram3DModuleIcon(
                 val p1 = ringPoints[k]
                 val p2 = ringPoints[(k + 1) % ringPoints.size]
                 drawLine(
-                    color = CyanAccent.copy(alpha = 0.42f),
+                    color = AuroraCyan.copy(alpha = 0.42f),
                     start = p1,
                     end = p2,
                     strokeWidth = 1.2f
@@ -438,7 +439,7 @@ fun Hologram3DModuleIcon(
 }
 
 /**
- * 2090 Sci-Fi live animated horizon grid + 3D drifting hologram stars + subtle HUD radar arcs.
+ * Nexora live animated horizon grid + 3D drifting hologram stars + subtle HUD radar arcs.
  */
 @Composable
 fun LiveCyberHorizonBackground(
@@ -446,7 +447,7 @@ fun LiveCyberHorizonBackground(
     content: @Composable BoxScope.() -> Unit
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val infinite = rememberInfiniteTransition(label = "cyber_2090_bg")
+    val infinite = rememberInfiniteTransition(label = "cyber_aurora_bg")
     val gridPhase by infinite.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
@@ -477,8 +478,8 @@ fun LiveCyberHorizonBackground(
 
     val bgColor = MaterialTheme.colorScheme.background
     val primaryGlow = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.16f else 0.08f)
-    val cyanGlow = CyanAccent.copy(alpha = if (isDark) 0.14f else 0.07f)
-    val gridColor = (if (isDark) CyanAccent else ElectricBlue).copy(alpha = if (isDark) 0.10f else 0.055f)
+    val cyanGlow = AuroraCyan.copy(alpha = if (isDark) 0.14f else 0.07f)
+    val gridColor = (if (isDark) AuroraCyan else CelestialAzure).copy(alpha = if (isDark) 0.10f else 0.055f)
 
     Box(modifier = modifier.background(bgColor)) {
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -492,7 +493,7 @@ fun LiveCyberHorizonBackground(
                 radius = size.maxDimension * 0.48f,
                 center = Offset(size.width * 0.88f, size.height * 0.10f)
             )
-            // Bottom-left violet aurora
+            // Bottom-left sapphire aurora
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(primaryGlow, Color.Transparent),
@@ -507,7 +508,7 @@ fun LiveCyberHorizonBackground(
             val hudCenter = Offset(size.width * 0.84f, size.height * 0.16f)
             val hudR = size.minDimension * 0.28f
             drawArc(
-                color = CyanAccent.copy(alpha = if (isDark) 0.09f else 0.05f),
+                color = AuroraCyan.copy(alpha = if (isDark) 0.09f else 0.05f),
                 startAngle = radarSpin,
                 sweepAngle = 110f,
                 useCenter = false,
@@ -516,7 +517,7 @@ fun LiveCyberHorizonBackground(
                 style = Stroke(width = 1.6f, cap = StrokeCap.Round)
             )
             drawArc(
-                color = DeepPurple.copy(alpha = if (isDark) 0.10f else 0.05f),
+                color = CelestialAzure.copy(alpha = if (isDark) 0.10f else 0.05f),
                 startAngle = -radarSpin * 1.3f,
                 sweepAngle = 80f,
                 useCenter = false,
@@ -533,13 +534,13 @@ fun LiveCyberHorizonBackground(
                 val r = 1.2f + (idx % 3) * 0.8f
                 val alpha = (if (isDark) 0.34f else 0.18f) * (0.4f + 0.6f * speed)
                 drawCircle(
-                    color = (if (idx % 2 == 0) CyanAccent else Color(0xFFC4B5FD)).copy(alpha = alpha),
+                    color = (if (idx % 2 == 0) AuroraCyan else CelestialAzure).copy(alpha = alpha),
                     radius = r,
                     center = Offset(sx, sy)
                 )
             }
 
-            // 2090 3D perspective horizon grid
+            // 3D perspective horizon grid
             val horizonY = size.height * 0.58f
             val vpX = size.width * 0.5f
             val rays = 8
@@ -570,7 +571,7 @@ fun LiveCyberHorizonBackground(
 }
 
 /**
- * Tactile 2090 glassmorphic card with 3D perspective press tilt & animated holographic border sheen.
+ * Tactile Nexora glassmorphic card with 3D perspective press tilt & animated holographic border sheen.
  */
 @Composable
 fun Futuristic3DTiltCard(
@@ -638,7 +639,7 @@ fun Futuristic3DTiltCard(
             brush = Brush.linearGradient(
                 listOf(
                     accentColor.copy(alpha = if (isDark) sheenAlpha else 0.36f),
-                    CyanAccent.copy(alpha = if (isDark) 0.38f else 0.22f),
+                    AuroraCyan.copy(alpha = if (isDark) 0.38f else 0.22f),
                     MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
                 )
             )
@@ -660,7 +661,7 @@ fun Futuristic3DTiltCard(
 }
 
 /**
- * Clean 2090 3D Hologram Banner with simple human-readable guidance for every tool screen.
+ * Clean 3D Hologram Banner with simple human-readable guidance for every tool screen.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -668,7 +669,7 @@ fun Hologram3DHeaderBanner(
     badge: String,
     title: String,
     subtitle: String,
-    accentColor: Color = CyanAccent,
+    accentColor: Color = AuroraCyan,
     steps: List<String> = emptyList(),
     isActive: Boolean = false,
     orbSize: Dp = 74.dp,
@@ -763,7 +764,7 @@ fun Hologram3DHeaderBanner(
 fun FuturisticHudBadge(
     text: String,
     icon: ImageVector,
-    accentColor: Color = CyanAccent,
+    accentColor: Color = AuroraCyan,
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -792,3 +793,107 @@ fun FuturisticHudBadge(
         }
     }
 }
+
+/**
+ * Interactive 3D faceted spinning Diamond jewel for token balance, 72h chest, coupons & rewards.
+ */
+@Composable
+fun Live3DDiamondIcon(
+    modifier: Modifier = Modifier,
+    size: Dp = 32.dp,
+    primaryColor: Color = AuroraCyan,
+    highlightColor: Color = DiamondGoldBright
+) {
+    val infinite = rememberInfiniteTransition(label = "diamond_3d")
+    val spin by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = (2f * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 5200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "diamond_spin"
+    )
+    val floatBob by infinite.animateFloat(
+        initialValue = -1.4f,
+        targetValue = 1.4f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "diamond_bob"
+    )
+
+    Canvas(modifier = modifier.size(size)) {
+        val cx = this.size.width / 2f
+        val cy = this.size.height / 2f + floatBob
+        val rx = this.size.minDimension * 0.40f
+        val ry = this.size.minDimension * 0.44f
+
+        // Outer ambient jewel aura
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    primaryColor.copy(alpha = 0.36f),
+                    highlightColor.copy(alpha = 0.14f),
+                    Color.Transparent
+                ),
+                center = Offset(cx, cy),
+                radius = this.size.minDimension * 0.52f
+            ),
+            radius = this.size.minDimension * 0.52f,
+            center = Offset(cx, cy)
+        )
+
+        val girdleY = cy - ry * 0.14f
+        val crownTopY = cy - ry * 0.80f
+        val tipY = cy + ry * 0.92f
+
+        val phase = sin(spin) * 0.24f
+        val leftX = cx - rx
+        val rightX = cx + rx
+        val topLeftX = cx - rx * (0.58f - phase * 0.25f)
+        val topRightX = cx + rx * (0.58f + phase * 0.25f)
+        val midX = cx + rx * phase
+
+        // Faceted body fill
+        val bodyPath = androidx.compose.ui.graphics.Path().apply {
+            moveTo(topLeftX, crownTopY)
+            lineTo(topRightX, crownTopY)
+            lineTo(rightX, girdleY)
+            lineTo(cx, tipY)
+            lineTo(leftX, girdleY)
+            close()
+        }
+        drawPath(
+            path = bodyPath,
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = 0.94f),
+                    primaryColor,
+                    highlightColor.copy(alpha = 0.85f)
+                ),
+                start = Offset(leftX, crownTopY),
+                end = Offset(rightX, tipY)
+            )
+        )
+
+        // Internal 3D crystal facet edges
+        val facetColor = Color.White.copy(alpha = 0.88f)
+        drawLine(facetColor, Offset(leftX, girdleY), Offset(rightX, girdleY), strokeWidth = 1.4f)
+        drawLine(facetColor, Offset(topLeftX, crownTopY), Offset(midX, girdleY), strokeWidth = 1.2f)
+        drawLine(facetColor, Offset(topRightX, crownTopY), Offset(midX, girdleY), strokeWidth = 1.2f)
+        drawLine(facetColor, Offset(midX, girdleY), Offset(cx, tipY), strokeWidth = 1.3f)
+        drawLine(facetColor.copy(alpha = 0.7f), Offset(topLeftX, crownTopY), Offset(leftX, girdleY), strokeWidth = 1.1f)
+        drawLine(facetColor.copy(alpha = 0.7f), Offset(topRightX, crownTopY), Offset(rightX, girdleY), strokeWidth = 1.1f)
+
+        // Sparkling glint dot
+        val glintAlpha = ((cos(spin * 2f) + 1f) * 0.5f).coerceIn(0.25f, 1f)
+        drawCircle(
+            color = Color.White.copy(alpha = glintAlpha),
+            radius = this.size.minDimension * 0.08f,
+            center = Offset(topRightX * 0.85f + cx * 0.15f, crownTopY + ry * 0.18f)
+        )
+    }
+}
+

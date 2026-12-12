@@ -403,3 +403,176 @@ test("Reminders, Library, UsageRecords, Feedback & Cross-User Update Rules", asy
     })
   );
 });
+
+test("Diamond economy, 72h cooldown, share daily cap, atomic coupons, and QUIZ/CODE usage", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, {
+    email: "alice@example.com",
+    email_verified: true,
+  }).firestore();
+  const adminDb = testEnv.authenticatedContext("admin_1", {
+    email: ADMIN_EMAIL,
+    email_verified: true,
+  }).firestore();
+  const now = new Date(Date.now() - 2000);
+
+  // Create profile with starter 100 Diamonds
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      displayName: "Alice",
+      email: "alice@example.com",
+      uiLanguage: "ENGLISH",
+      aiLanguage: "AUTO",
+      themeMode: "SYSTEM",
+      planTier: "FREE",
+      dailyAiCount: 0,
+      dailyResetDate: "2026-12-10",
+      totalAiCount: 0,
+      diamondBalance: 100,
+      last72hBonusAtMillis: 0,
+      shareRewardCount: 0,
+      lastShareDate: "",
+      lastCouponCode: "",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Owner cannot arbitrarily inflate Diamonds on normal profile update
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).update({
+      diamondBalance: 9999,
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Owner can deduct Diamonds for AI usage + record QUIZ/CODE usage
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).update({
+      dailyAiCount: 1,
+      totalAiCount: 1,
+      diamondBalance: 95,
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("usageRecords").doc("2026-12-10_QUIZ").set({
+      userId: ALICE_UID,
+      feature: "QUIZ",
+      dateKey: "2026-12-10",
+      count: 1,
+      createdAt: now,
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("usageRecords").doc("2026-12-10_CODE").set({
+      userId: ALICE_UID,
+      feature: "CODE",
+      dateKey: "2026-12-10",
+      count: 1,
+      createdAt: now,
+    })
+  );
+
+  // First 72-hour free chest claim succeeds (95 + 25 = 120)
+  const claimNow = Date.now();
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).update({
+      diamondBalance: 120,
+      last72hBonusAtMillis: claimNow,
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+  // Immediate second claim inside 72-hour cooldown is blocked
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).update({
+      diamondBalance: 145,
+      last72hBonusAtMillis: Date.now(),
+      updatedAt: new Date(Date.now() - 200),
+    })
+  );
+
+  // Daily Share reward succeeds once per day, blocked on same day repeat
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).update({
+      diamondBalance: 135,
+      shareRewardCount: 1,
+      lastShareDate: "2026-12-10",
+      updatedAt: new Date(Date.now() - 400),
+    })
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).update({
+      diamondBalance: 150,
+      shareRewardCount: 2,
+      lastShareDate: "2026-12-10",
+      updatedAt: new Date(Date.now() - 200),
+    })
+  );
+
+  // Admin creates coupon XYZ50 (50 Diamonds, max 5 uses); non-admin cannot create coupon
+  await assertFails(
+    aliceDb.collection("coupons").doc("HACK50").set({
+      code: "HACK50",
+      diamondReward: 50,
+      maxUses: 10,
+      usedCount: 0,
+      active: true,
+      createdBy: ALICE_UID,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+  await assertSucceeds(
+    adminDb.collection("coupons").doc("XYZ50").set({
+      code: "XYZ50",
+      diamondReward: 50,
+      maxUses: 5,
+      usedCount: 0,
+      active: true,
+      createdBy: "admin_1",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Alice atomically redeems XYZ50 once (135 + 50 = 185)
+  const batchTs = new Date(Date.now() - 200);
+  const batch1 = aliceDb.batch();
+  batch1.set(aliceDb.collection("users").doc(ALICE_UID).collection("couponRedemptions").doc("XYZ50"), {
+    userId: ALICE_UID,
+    code: "XYZ50",
+    diamondReward: 50,
+    redeemedAt: batchTs,
+  });
+  batch1.update(aliceDb.collection("users").doc(ALICE_UID), {
+    diamondBalance: 185,
+    lastCouponCode: "XYZ50",
+    updatedAt: batchTs,
+  });
+  batch1.update(aliceDb.collection("coupons").doc("XYZ50"), {
+    usedCount: 1,
+    updatedAt: batchTs,
+  });
+  await assertSucceeds(batch1.commit());
+
+  // Re-redeeming XYZ50 by Alice fails
+  const batch2 = aliceDb.batch();
+  batch2.set(aliceDb.collection("users").doc(ALICE_UID).collection("couponRedemptions").doc("XYZ50"), {
+    userId: ALICE_UID,
+    code: "XYZ50",
+    diamondReward: 50,
+    redeemedAt: new Date(Date.now() - 100),
+  });
+  batch2.update(aliceDb.collection("users").doc(ALICE_UID), {
+    diamondBalance: 235,
+    lastCouponCode: "XYZ50",
+    updatedAt: new Date(Date.now() - 100),
+  });
+  batch2.update(aliceDb.collection("coupons").doc("XYZ50"), {
+    usedCount: 2,
+    updatedAt: new Date(Date.now() - 100),
+  });
+  await assertFails(batch2.commit());
+});
+

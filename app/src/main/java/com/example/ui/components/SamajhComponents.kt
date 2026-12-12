@@ -10,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -70,9 +71,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.i18n.LocalAppStrings
 import com.example.model.UiLanguage
-import com.example.ui.theme.CyanAccent
-import com.example.ui.theme.DeepPurple
-import com.example.ui.theme.ElectricBlue
+import com.example.ui.theme.AuroraCyan
+import com.example.ui.theme.AuroraJade
+import com.example.ui.theme.CelestialAzure
+import com.example.ui.theme.DiamondGoldBright
 import com.example.utils.DocumentProcessor
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -151,6 +153,40 @@ fun LanguageSelectorRow(
 }
 
 @Composable
+fun DiamondWalletPill(
+    diamonds: Long,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = CircleShape,
+        color = DiamondGoldBright.copy(alpha = 0.16f),
+        border = BorderStroke(1.dp, DiamondGoldBright.copy(alpha = 0.55f)),
+        modifier = modifier
+            .clickable(onClick = onClick)
+            .testTag("diamond_wallet_pill")
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Live3DDiamondIcon(
+                size = 20.dp,
+                primaryColor = AuroraCyan,
+                highlightColor = DiamondGoldBright
+            )
+            Text(
+                text = "$diamonds",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
+}
+
+@Composable
 fun DashboardModuleCard(
     title: String,
     subtitle: String,
@@ -159,6 +195,7 @@ fun DashboardModuleCard(
     tag: String,
     onClick: () -> Unit,
     phaseSeed: Float = 0f,
+    diamondCost: Long? = null,
     modifier: Modifier = Modifier
 ) {
     Futuristic3DTiltCard(
@@ -173,13 +210,39 @@ fun DashboardModuleCard(
             modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Hologram3DModuleIcon(
-                icon = icon,
-                accentColor = accentColor,
-                phaseSeed = phaseSeed,
-                size = 50.dp,
-                iconSize = 22.dp
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                Hologram3DModuleIcon(
+                    icon = icon,
+                    accentColor = accentColor,
+                    phaseSeed = phaseSeed,
+                    size = 50.dp,
+                    iconSize = 22.dp
+                )
+                if (diamondCost != null) {
+                    Surface(
+                        shape = CircleShape,
+                        color = DiamondGoldBright.copy(alpha = 0.14f),
+                        border = BorderStroke(1.dp, DiamondGoldBright.copy(alpha = 0.45f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text(
+                                text = "◆ $diamondCost",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.tertiary
+                            )
+                        }
+                    }
+                }
+            }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = title,
@@ -206,6 +269,7 @@ fun QuotaProgressCard(
     used: Long,
     limit: Long,
     planName: String,
+    diamonds: Long? = null,
     onUpgradeClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -229,11 +293,29 @@ fun QuotaProgressCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalArrangement = Arrangement.Center
             ) {
-                Text(
-                    text = "${strings.quotaLabel} ($planName)",
-                    style = MaterialTheme.typography.labelLarge,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.align(Alignment.CenterVertically)
-                )
+                ) {
+                    if (diamonds != null) {
+                        Live3DDiamondIcon(size = 24.dp)
+                    }
+                    Column {
+                        Text(
+                            text = "${strings.quotaLabel} ($planName)",
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                        if (diamonds != null) {
+                            Text(
+                                text = "$diamonds Diamonds available",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.tertiary,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
                 TextButton(onClick = onUpgradeClick) {
                     Text("$used / $limit • ${strings.upgradePlan}")
                 }
@@ -244,7 +326,7 @@ fun QuotaProgressCard(
                     .fillMaxWidth()
                     .height(8.dp)
                     .clip(CircleShape),
-                color = if (progress >= 0.9f) MaterialTheme.colorScheme.error else CyanAccent,
+                color = if (progress >= 0.9f) MaterialTheme.colorScheme.error else AuroraCyan,
                 trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
             )
         }
@@ -267,7 +349,7 @@ fun AiOutputCard(
     val context = LocalContext.current
 
     Futuristic3DTiltCard(
-        accentColor = ElectricBlue,
+        accentColor = CelestialAzure,
         cornerRadius = 20.dp,
         modifier = modifier.fillMaxWidth()
     ) {
@@ -365,7 +447,7 @@ fun LoadingThinkingCard(message: String) {
         label = "ring_spin"
     )
     Futuristic3DTiltCard(
-        accentColor = CyanAccent,
+        accentColor = AuroraCyan,
         cornerRadius = 18.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -376,7 +458,7 @@ fun LoadingThinkingCard(message: String) {
         ) {
             Canvas(modifier = Modifier.size(30.dp)) {
                 drawArc(
-                    color = CyanAccent,
+                    color = AuroraCyan,
                     startAngle = spin,
                     sweepAngle = 220f,
                     useCenter = false,
@@ -384,7 +466,7 @@ fun LoadingThinkingCard(message: String) {
                 )
                 val inset = 6.dp.toPx()
                 drawArc(
-                    color = DeepPurple,
+                    color = AuroraJade,
                     startAngle = -spin * 1.4f,
                     sweepAngle = 200f,
                     useCenter = false,
@@ -466,7 +548,7 @@ fun EmptyStateCard(
                     .size(56.dp)
                     .clip(CircleShape)
                     .background(
-                        Brush.linearGradient(listOf(DeepPurple.copy(alpha = 0.2f), CyanAccent.copy(alpha = 0.2f)))
+                        Brush.linearGradient(listOf(AuroraJade.copy(alpha = 0.2f), AuroraCyan.copy(alpha = 0.2f)))
                     ),
                 contentAlignment = Alignment.Center
             ) {

@@ -11,10 +11,12 @@ import com.example.model.AiLanguage
 import com.example.model.Announcement
 import com.example.model.ChatMessage
 import com.example.model.Conversation
+import com.example.model.CouponCode
 import com.example.model.FeedbackCategory
 import com.example.model.FeedbackStatus
 import com.example.model.LibraryItem
 import com.example.model.LibraryItemType
+import com.example.model.NexoraEconomy
 import com.example.model.PaymentMethod
 import com.example.model.PlanSettings
 import com.example.model.PlanTier
@@ -53,11 +55,20 @@ import java.util.Locale
 private const val TAG = "SamajhFirestoreRepo"
 private const val BOOTSTRAPPED_ADMIN_EMAIL = "maazwali35@gmail.com"
 
+enum class QuotaDenialReason {
+    NONE,
+    DAILY_LIMIT_REACHED,
+    INSUFFICIENT_DIAMONDS
+}
+
 data class QuotaCheckResult(
     val allowed: Boolean,
     val usedToday: Long,
     val dailyLimit: Long,
-    val planTier: PlanTier
+    val planTier: PlanTier,
+    val denialReason: QuotaDenialReason = QuotaDenialReason.NONE,
+    val diamondCost: Long = 0L,
+    val remainingDiamonds: Long = 0L
 )
 
 class SamajhFirestoreRepository(
@@ -90,6 +101,14 @@ class SamajhFirestoreRepository(
             throw error
         }
 
+    private fun resolveEffectiveDiamonds(snap: DocumentSnapshot, plan: PlanTier): Long {
+        return if (snap.contains("diamondBalance")) {
+            (snap.getLong("diamondBalance") ?: plan.defaultDiamonds).coerceAtLeast(0L)
+        } else {
+            plan.defaultDiamonds
+        }
+    }
+
     // --- USER PROFILE ---
 
     fun observeUserProfile(userId: String): Flow<UserProfile?> = flow {
@@ -99,7 +118,10 @@ class SamajhFirestoreRepository(
                 .snapshots()
                 .map { snap ->
                     if (snap.exists()) {
-                        snap.toObject(UserProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                        val parsed = snap.toObject(UserProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                        if (parsed != null && !snap.contains("diamondBalance")) {
+                            parsed.copy(diamondBalance = PlanTier.fromRaw(parsed.planTier).defaultDiamonds)
+                        } else parsed
                     } else null
                 }
                 .unwrapFirestoreCancellation(userId, path)
@@ -135,6 +157,11 @@ class SamajhFirestoreRepository(
                     "dailyAiCount" to 0L,
                     "dailyResetDate" to todayDateKey(),
                     "totalAiCount" to 0L,
+                    "diamondBalance" to NexoraEconomy.DEFAULT_FREE_DIAMONDS,
+                    "last72hBonusAtMillis" to 0L,
+                    "shareRewardCount" to 0L,
+                    "lastShareDate" to "",
+                    "lastCouponCode" to "",
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
                 ).filterValues { it != null }
@@ -223,17 +250,38 @@ class SamajhFirestoreRepository(
             }
 
             val currentDaily = if (profile.dailyResetDate == today) profile.dailyAiCount else 0L
+            val currentDiamonds = resolveEffectiveDiamonds(userSnap, plan)
+            val cost = feature.diamondCost
+
+            if (currentDiamonds < cost) {
+                return Result.success(
+                    QuotaCheckResult(
+                        allowed = false,
+                        usedToday = currentDaily,
+                        dailyLimit = dailyLimit,
+                        planTier = plan,
+                        denialReason = QuotaDenialReason.INSUFFICIENT_DIAMONDS,
+                        diamondCost = cost,
+                        remainingDiamonds = currentDiamonds
+                    )
+                )
+            }
+
             if (currentDaily >= dailyLimit) {
                 return Result.success(
                     QuotaCheckResult(
                         allowed = false,
                         usedToday = currentDaily,
                         dailyLimit = dailyLimit,
-                        planTier = plan
+                        planTier = plan,
+                        denialReason = QuotaDenialReason.DAILY_LIMIT_REACHED,
+                        diamondCost = cost,
+                        remainingDiamonds = currentDiamonds
                     )
                 )
             }
 
+            val newDiamonds = (currentDiamonds - cost).coerceAtLeast(0L)
             val newDaily = currentDaily + 1L
             val newTotal = profile.totalAiCount + 1L
             db.collection("users").document(uid).update(
@@ -241,6 +289,7 @@ class SamajhFirestoreRepository(
                     "dailyAiCount" to newDaily,
                     "dailyResetDate" to today,
                     "totalAiCount" to newTotal,
+                    "diamondBalance" to newDiamonds,
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             ).await()
@@ -269,13 +318,187 @@ class SamajhFirestoreRepository(
                     allowed = true,
                     usedToday = newDaily,
                     dailyLimit = dailyLimit,
-                    planTier = plan
+                    planTier = plan,
+                    denialReason = QuotaDenialReason.NONE,
+                    diamondCost = cost,
+                    remainingDiamonds = newDiamonds
                 )
             )
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.WRITE, userPath)
+            Result.failure(e)
+        }
+    }
+
+    // --- 72-HOUR FREE DIAMOND BONUS, SHARE REWARD & COUPONS ---
+
+    suspend fun claim72hFreeBonus(): Result<Long> {
+        val uid = auth.currentUser?.uid
+            ?: return Result.failure(IllegalStateException("Please sign in first."))
+        val userPath = "users/$uid"
+        return try {
+            val userRef = db.collection("users").document(uid)
+            val userSnap = userRef.get().await()
+            val profile = userSnap.toObject(UserProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                ?: return Result.failure(IllegalStateException("Profile is still loading."))
+
+            val settings = try {
+                db.collection("app_settings").document("plan_limits").get().await()
+                    .toObject(PlanSettings::class.java) ?: PlanSettings()
+            } catch (_: Exception) {
+                PlanSettings()
+            }
+
+            val now = System.currentTimeMillis()
+            val lastClaim = profile.last72hBonusAtMillis
+            if (lastClaim > 0L) {
+                val elapsed = now - lastClaim
+                if (elapsed < NexoraEconomy.BONUS_72H_INTERVAL_MS) {
+                    val remainingMs = NexoraEconomy.BONUS_72H_INTERVAL_MS - elapsed
+                    val hoursLeft = remainingMs / 3_600_000L
+                    val minsLeft = (remainingMs % 3_600_000L) / 60_000L
+                    return Result.failure(
+                        IllegalStateException("Next 72-hour Diamond chest unlocks in ${hoursLeft}h ${minsLeft}m.")
+                    )
+                }
+            }
+
+            val plan = PlanTier.fromRaw(profile.planTier)
+            val currentDiamonds = resolveEffectiveDiamonds(userSnap, plan)
+            val reward = settings.bonus72hDiamonds.coerceIn(1L, 100L)
+
+            userRef.update(
+                mapOf(
+                    "diamondBalance" to (currentDiamonds + reward),
+                    "last72hBonusAtMillis" to now,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(reward)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userPath)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun claimAppShareReward(): Result<Long> {
+        val uid = auth.currentUser?.uid
+            ?: return Result.failure(IllegalStateException("Please sign in first."))
+        val userPath = "users/$uid"
+        return try {
+            val today = todayDateKey()
+            val userRef = db.collection("users").document(uid)
+            val userSnap = userRef.get().await()
+            val profile = userSnap.toObject(UserProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                ?: return Result.failure(IllegalStateException("Profile is still loading."))
+
+            if (profile.lastShareDate == today) {
+                return Result.failure(
+                    IllegalStateException("Today's Share reward is already claimed! Share again tomorrow for more Diamonds.")
+                )
+            }
+
+            val settings = try {
+                db.collection("app_settings").document("plan_limits").get().await()
+                    .toObject(PlanSettings::class.java) ?: PlanSettings()
+            } catch (_: Exception) {
+                PlanSettings()
+            }
+
+            val plan = PlanTier.fromRaw(profile.planTier)
+            val currentDiamonds = resolveEffectiveDiamonds(userSnap, plan)
+            val reward = settings.shareRewardDiamonds.coerceIn(1L, 100L)
+
+            userRef.update(
+                mapOf(
+                    "diamondBalance" to (currentDiamonds + reward),
+                    "shareRewardCount" to (profile.shareRewardCount + 1L),
+                    "lastShareDate" to today,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(reward)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userPath)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun redeemCouponCode(rawCode: String): Result<Long> {
+        val uid = auth.currentUser?.uid
+            ?: return Result.failure(IllegalStateException("Please sign in first."))
+        val code = rawCode.trim().uppercase(Locale.US)
+        if (!code.matches(Regex("^[A-Z0-9_-]{3,24}$"))) {
+            return Result.failure(IllegalArgumentException("Enter a valid coupon code (3–24 letters or numbers)."))
+        }
+        val path = "coupons/$code"
+        return try {
+            val couponRef = db.collection("coupons").document(code)
+            val couponSnap = couponRef.get().await()
+            if (!couponSnap.exists()) {
+                return Result.failure(IllegalStateException("Coupon code \"$code\" was not found."))
+            }
+            val coupon = couponSnap.toObject(CouponCode::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                ?: return Result.failure(IllegalStateException("Invalid coupon format."))
+            if (!coupon.active) {
+                return Result.failure(IllegalStateException("This coupon code is currently paused by Admin."))
+            }
+            if (coupon.usedCount >= coupon.maxUses) {
+                return Result.failure(IllegalStateException("This coupon code has reached its maximum uses."))
+            }
+
+            val redemptionRef = db.collection("users").document(uid)
+                .collection("couponRedemptions").document(code)
+            val existingRedemption = redemptionRef.get().await()
+            if (existingRedemption.exists()) {
+                return Result.failure(IllegalStateException("You have already redeemed coupon \"$code\"."))
+            }
+
+            val userRef = db.collection("users").document(uid)
+            val userSnap = userRef.get().await()
+            val profile = userSnap.toObject(UserProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                ?: return Result.failure(IllegalStateException("Profile is still initializing."))
+            val plan = PlanTier.fromRaw(profile.planTier)
+            val currentDiamonds = resolveEffectiveDiamonds(userSnap, plan)
+            val reward = coupon.diamondReward.coerceIn(1L, 50000L)
+
+            val batch = db.batch()
+            batch.set(
+                redemptionRef,
+                mapOf(
+                    "userId" to uid,
+                    "code" to code,
+                    "diamondReward" to reward,
+                    "redeemedAt" to FieldValue.serverTimestamp()
+                )
+            )
+            batch.update(
+                userRef,
+                mapOf(
+                    "diamondBalance" to (currentDiamonds + reward),
+                    "lastCouponCode" to code,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            )
+            batch.update(
+                couponRef,
+                mapOf(
+                    "usedCount" to (coupon.usedCount + 1L),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            )
+            batch.commit().await()
+            Result.success(reward)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path)
             Result.failure(e)
         }
     }
@@ -769,7 +992,7 @@ class SamajhFirestoreRepository(
                 msgs.documents.forEach { it.reference.delete().await() }
                 conv.reference.delete().await()
             }
-            listOf("tasks", "reminders", "library", "usageRecords").forEach { sub ->
+            listOf("tasks", "reminders", "library", "usageRecords", "couponRedemptions").forEach { sub ->
                 val docs = userDoc.collection(sub).get().await()
                 docs.documents.forEach { it.reference.delete().await() }
             }
@@ -862,17 +1085,61 @@ class SamajhFirestoreRepository(
         )
     }
 
-    suspend fun updateUserPlanByAdmin(targetUserId: String, planTier: PlanTier): Result<Unit> {
+    suspend fun updateUserPlanByAdmin(
+        targetUserId: String,
+        planTier: PlanTier,
+        creditPackageDiamonds: Boolean = true
+    ): Result<Unit> {
         val path = "users/$targetUserId"
         return try {
             requireUserId()
-            db.collection("users").document(targetUserId).update(
+            val userRef = db.collection("users").document(targetUserId)
+            val updates = mutableMapOf<String, Any>(
+                "planTier" to planTier.name,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            if (creditPackageDiamonds && planTier != PlanTier.FREE) {
+                val userSnap = userRef.get().await()
+                val settings = try {
+                    db.collection("app_settings").document("plan_limits").get().await()
+                        .toObject(PlanSettings::class.java) ?: PlanSettings()
+                } catch (_: Exception) {
+                    PlanSettings()
+                }
+                val currentDiamonds = resolveEffectiveDiamonds(userSnap, PlanTier.fromRaw(userSnap.getString("planTier")))
+                val packageDiamonds = when (planTier) {
+                    PlanTier.PRO -> settings.proPackageDiamonds
+                    PlanTier.PREMIUM -> settings.premiumPackageDiamonds
+                    PlanTier.FREE -> settings.freeMonthlyDiamonds
+                }
+                updates["diamondBalance"] = maxOf(currentDiamonds, packageDiamonds)
+            }
+            userRef.update(updates).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun adminAdjustUserDiamonds(targetUserId: String, delta: Long): Result<Long> {
+        val path = "users/$targetUserId"
+        return try {
+            requireUserId()
+            val userRef = db.collection("users").document(targetUserId)
+            val snap = userRef.get().await()
+            val currentPlan = PlanTier.fromRaw(snap.getString("planTier"))
+            val currentDiamonds = resolveEffectiveDiamonds(snap, currentPlan)
+            val nextDiamonds = (currentDiamonds + delta).coerceIn(0L, 10_000_000L)
+            userRef.update(
                 mapOf(
-                    "planTier" to planTier.name,
+                    "diamondBalance" to nextDiamonds,
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             ).await()
-            Result.success(Unit)
+            Result.success(nextDiamonds)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -1060,7 +1327,12 @@ class SamajhFirestoreRepository(
         easypaisaTitle: String = "",
         jazzcashNumber: String = "",
         jazzcashTitle: String = "",
-        cardCheckoutUrl: String = ""
+        cardCheckoutUrl: String = "",
+        freeMonthlyDiamonds: Long = NexoraEconomy.DEFAULT_FREE_DIAMONDS,
+        proPackageDiamonds: Long = NexoraEconomy.DEFAULT_PRO_DIAMONDS,
+        premiumPackageDiamonds: Long = NexoraEconomy.DEFAULT_PREMIUM_DIAMONDS,
+        bonus72hDiamonds: Long = NexoraEconomy.DEFAULT_BONUS_72H_DIAMONDS,
+        shareRewardDiamonds: Long = NexoraEconomy.DEFAULT_SHARE_DIAMONDS
     ): Result<Unit> {
         val path = "app_settings/plan_limits"
         return try {
@@ -1070,6 +1342,11 @@ class SamajhFirestoreRepository(
                     "freeDailyLimit" to freeDailyLimit.coerceIn(1L, 5000L),
                     "proDailyLimit" to proDailyLimit.coerceIn(1L, 20000L),
                     "premiumDailyLimit" to premiumDailyLimit.coerceIn(1L, 100000L),
+                    "freeMonthlyDiamonds" to freeMonthlyDiamonds.coerceIn(10L, 100000L),
+                    "proPackageDiamonds" to proPackageDiamonds.coerceIn(50L, 500000L),
+                    "premiumPackageDiamonds" to premiumPackageDiamonds.coerceIn(100L, 1000000L),
+                    "bonus72hDiamonds" to bonus72hDiamonds.coerceIn(1L, 100L),
+                    "shareRewardDiamonds" to shareRewardDiamonds.coerceIn(1L, 100L),
                     "maxFileSizeMb" to maxFileSizeMb.coerceIn(1L, 25L),
                     "proPricePkr" to proPricePkr.coerceIn(0L, 1000000L),
                     "premiumPricePkr" to premiumPricePkr.coerceIn(0L, 1000000L),
@@ -1087,6 +1364,86 @@ class SamajhFirestoreRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.WRITE, path)
+            Result.failure(e)
+        }
+    }
+
+    // --- ADMIN COUPONS ---
+
+    fun observeCouponsForAdmin(adminUid: String): Flow<List<CouponCode>> = flow {
+        val path = "coupons"
+        emitAll(
+            db.collection("coupons")
+                .limit(100)
+                .snapshots()
+                .map { snap ->
+                    snap.toObjects(CouponCode::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                        .sortedByDescending { it.createdAt?.seconds ?: 0L }
+                }
+                .unwrapFirestoreCancellation(adminUid, path)
+        )
+    }
+
+    suspend fun createCouponByAdmin(code: String, diamondReward: Long, maxUses: Long): Result<Unit> {
+        val normalized = code.trim().uppercase(Locale.US)
+        val path = "coupons/$normalized"
+        return try {
+            val adminUid = requireUserId()
+            require(normalized.matches(Regex("^[A-Z0-9_-]{3,24}$"))) {
+                "Coupon code must be 3–24 characters (A-Z, 0-9, _ or -)."
+            }
+            val safeReward = diamondReward.coerceIn(1L, 50000L)
+            val safeMax = maxUses.coerceIn(1L, 1000000L)
+            db.collection("coupons").document(normalized).set(
+                mapOf(
+                    "code" to normalized,
+                    "diamondReward" to safeReward,
+                    "maxUses" to safeMax,
+                    "usedCount" to 0L,
+                    "active" to true,
+                    "createdBy" to adminUid,
+                    "createdAt" to FieldValue.serverTimestamp(),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.CREATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun toggleCouponActiveByAdmin(codeId: String, active: Boolean): Result<Unit> {
+        val path = "coupons/$codeId"
+        return try {
+            requireUserId()
+            db.collection("coupons").document(codeId).update(
+                mapOf(
+                    "active" to active,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteCouponByAdmin(codeId: String): Result<Unit> {
+        val path = "coupons/$codeId"
+        return try {
+            requireUserId()
+            db.collection("coupons").document(codeId).delete().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, path)
             Result.failure(e)
         }
     }
@@ -1198,9 +1555,24 @@ class SamajhFirestoreRepository(
             val nextStatus = if (approve) UpgradeRequestStatus.APPROVED else UpgradeRequestStatus.REJECTED
             if (approve) {
                 val targetTier = PlanTier.fromRaw(request.requestedPlan)
-                db.collection("users").document(request.userId).update(
+                val userRef = db.collection("users").document(request.userId)
+                val userSnap = userRef.get().await()
+                val settings = try {
+                    db.collection("app_settings").document("plan_limits").get().await()
+                        .toObject(PlanSettings::class.java) ?: PlanSettings()
+                } catch (_: Exception) {
+                    PlanSettings()
+                }
+                val currentDiamonds = resolveEffectiveDiamonds(userSnap, PlanTier.fromRaw(userSnap.getString("planTier")))
+                val packageDiamonds = when (targetTier) {
+                    PlanTier.PRO -> settings.proPackageDiamonds
+                    PlanTier.PREMIUM -> settings.premiumPackageDiamonds
+                    PlanTier.FREE -> settings.freeMonthlyDiamonds
+                }
+                userRef.update(
                     mapOf(
                         "planTier" to targetTier.name,
+                        "diamondBalance" to maxOf(currentDiamonds, packageDiamonds),
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
                 ).await()

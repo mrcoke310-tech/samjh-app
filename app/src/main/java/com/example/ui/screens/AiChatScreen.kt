@@ -71,8 +71,8 @@ import com.example.ui.components.Hologram3DHeaderBanner
 import com.example.ui.components.Live3DNeuralOrb
 import com.example.ui.components.LiveCyberHorizonBackground
 import com.example.ui.components.LoadingThinkingCard
-import com.example.ui.theme.CyanAccent
-import com.example.ui.theme.DeepPurple
+import com.example.ui.theme.AuroraCyan
+import com.example.ui.theme.AuroraJade
 import com.example.utils.DocumentProcessor
 import com.example.viewmodel.ChatScreenState
 
@@ -155,7 +155,7 @@ fun AiChatScreen(
                             Text(
                                 text = "${selectedAiLanguage.label} • Live 3D AI",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = CyanAccent
+                                color = AuroraCyan
                             )
                         }
                     }
@@ -204,10 +204,10 @@ fun AiChatScreen(
             if (messages.isEmpty() && !chatState.isGenerating && chatState.streamingReply.isBlank()) {
                 item {
                     Hologram3DHeaderBanner(
-                        badge = "NEXORA 2090 CHAT",
+                        badge = "NEXORA AI CHAT",
                         title = strings.featAiAssistant,
                         subtitle = "Ask any question, draft messages, or get easy step-by-step answers.",
-                        accentColor = CyanAccent,
+                        accentColor = AuroraCyan,
                         steps = listOf("Pick reply language", "Tap an example or type", "Save best replies"),
                         isActive = false,
                         orbSize = 68.dp
@@ -223,7 +223,7 @@ fun AiChatScreen(
                         )
                         quickPrompts.forEach { prompt ->
                             Futuristic3DTiltCard(
-                                accentColor = CyanAccent,
+                                accentColor = AuroraCyan,
                                 cornerRadius = 16.dp,
                                 onClick = { onSendMessage(prompt) },
                                 modifier = Modifier.fillMaxWidth()
@@ -238,7 +238,7 @@ fun AiChatScreen(
                                     Icon(
                                         imageVector = Icons.Rounded.AutoAwesome,
                                         contentDescription = null,
-                                        tint = CyanAccent,
+                                        tint = AuroraCyan,
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Text(
@@ -452,7 +452,7 @@ private fun ChatBubbleItem(
                 BorderStroke(
                     width = 1.dp,
                     brush = Brush.linearGradient(
-                        listOf(CyanAccent.copy(alpha = 0.45f), DeepPurple.copy(alpha = 0.35f))
+                        listOf(AuroraCyan.copy(alpha = 0.45f), AuroraJade.copy(alpha = 0.35f))
                     )
                 )
             } else null,

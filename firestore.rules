@@ -54,9 +54,20 @@ service cloud.firestore {
              data.aiLanguage in ['AUTO', 'ENGLISH', 'URDU', 'ROMAN_URDU'] &&
              data.themeMode in ['SYSTEM', 'LIGHT', 'DARK'] &&
              data.planTier in ['FREE', 'PRO', 'PREMIUM'] &&
-             data.dailyAiCount is int && data.dailyAiCount >= 0 && data.dailyAiCount <= 100000 &&
-             data.dailyResetDate is string && data.dailyResetDate.size() >= 1 && data.dailyResetDate.size() <= 20 &&
-             data.totalAiCount is int && data.totalAiCount >= 0 && data.totalAiCount <= 10000000;
+              data.dailyAiCount is int && data.dailyAiCount >= 0 && data.dailyAiCount <= 100000 &&
+              data.dailyResetDate is string && data.dailyResetDate.size() >= 1 && data.dailyResetDate.size() <= 20 &&
+              data.totalAiCount is int && data.totalAiCount >= 0 && data.totalAiCount <= 10000000 &&
+              (!('diamondBalance' in data) || (data.diamondBalance is int && data.diamondBalance >= 0 && data.diamondBalance <= 10000000)) &&
+              (!('last72hBonusAtMillis' in data) || (data.last72hBonusAtMillis is int && data.last72hBonusAtMillis >= 0)) &&
+              (!('shareRewardCount' in data) || (data.shareRewardCount is int && data.shareRewardCount >= 0 && data.shareRewardCount <= 100000)) &&
+              (!('lastShareDate' in data) || (data.lastShareDate is string && data.lastShareDate.size() <= 20)) &&
+              (!('lastCouponCode' in data) || (data.lastCouponCode is string && data.lastCouponCode.size() <= 32));
+    }
+
+    function existingDiamonds() {
+      return ('diamondBalance' in existing())
+        ? existing().diamondBalance
+        : (existing().planTier == 'PREMIUM' ? 5000 : (existing().planTier == 'PRO' ? 1500 : 100));
     }
 
     function isValidConversation(data) {
@@ -107,7 +118,7 @@ service cloud.firestore {
 
     function isValidUsageRecord(data) {
       return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
-             data.feature in ['CHAT', 'DOCUMENT', 'PDF', 'IMAGE', 'WRITING', 'TRANSLATOR', 'VOICE', 'FUTURISTIC'] &&
+             data.feature in ['CHAT', 'DOCUMENT', 'PDF', 'IMAGE', 'WRITING', 'TRANSLATOR', 'VOICE', 'QUIZ', 'CODE', 'FUTURISTIC'] &&
              data.dateKey is string && data.dateKey.size() >= 1 && data.dateKey.size() <= 20 &&
              data.count is int && data.count >= 1 && data.count <= 10000;
     }
@@ -133,6 +144,11 @@ service cloud.firestore {
              data.proDailyLimit is int && data.proDailyLimit >= 1 && data.proDailyLimit <= 20000 &&
              data.premiumDailyLimit is int && data.premiumDailyLimit >= 1 && data.premiumDailyLimit <= 100000 &&
              data.maxFileSizeMb is int && data.maxFileSizeMb >= 1 && data.maxFileSizeMb <= 25 &&
+             (!('freeMonthlyDiamonds' in data) || (data.freeMonthlyDiamonds is int && data.freeMonthlyDiamonds >= 10 && data.freeMonthlyDiamonds <= 100000)) &&
+             (!('proPackageDiamonds' in data) || (data.proPackageDiamonds is int && data.proPackageDiamonds >= 50 && data.proPackageDiamonds <= 500000)) &&
+             (!('premiumPackageDiamonds' in data) || (data.premiumPackageDiamonds is int && data.premiumPackageDiamonds >= 100 && data.premiumPackageDiamonds <= 1000000)) &&
+             (!('bonus72hDiamonds' in data) || (data.bonus72hDiamonds is int && data.bonus72hDiamonds >= 1 && data.bonus72hDiamonds <= 100)) &&
+             (!('shareRewardDiamonds' in data) || (data.shareRewardDiamonds is int && data.shareRewardDiamonds >= 1 && data.shareRewardDiamonds <= 100)) &&
              (!('proPricePkr' in data) || (data.proPricePkr is int && data.proPricePkr >= 0 && data.proPricePkr <= 1000000)) &&
              (!('premiumPricePkr' in data) || (data.premiumPricePkr is int && data.premiumPricePkr >= 0 && data.premiumPricePkr <= 1000000)) &&
              (!('easypaisaNumber' in data) || (data.easypaisaNumber is string && data.easypaisaNumber.size() <= 40)) &&
@@ -141,6 +157,15 @@ service cloud.firestore {
              (!('jazzcashTitle' in data) || (data.jazzcashTitle is string && data.jazzcashTitle.size() <= 80)) &&
              (!('cardCheckoutUrl' in data) || (data.cardCheckoutUrl is string && data.cardCheckoutUrl.size() <= 300)) &&
              data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128;
+    }
+
+    function isValidCoupon(data) {
+      return data.code is string && data.code.size() >= 3 && data.code.size() <= 24 && isValidId(data.code) &&
+             data.diamondReward is int && data.diamondReward >= 1 && data.diamondReward <= 50000 &&
+             data.maxUses is int && data.maxUses >= 1 && data.maxUses <= 1000000 &&
+             data.usedCount is int && data.usedCount >= 0 && data.usedCount <= data.maxUses &&
+             data.active is bool &&
+             data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128;
     }
 
     function isValidAdminRecord(data) {
@@ -174,7 +199,12 @@ service cloud.firestore {
                        incoming().userId == request.auth.uid &&
                        incoming().planTier == 'FREE' &&
                        incoming().keys().hasAll(['userId', 'displayName', 'email', 'uiLanguage', 'aiLanguage', 'themeMode', 'planTier', 'dailyAiCount', 'dailyResetDate', 'totalAiCount', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'photoUrl', 'uiLanguage', 'aiLanguage', 'themeMode', 'planTier', 'dailyAiCount', 'dailyResetDate', 'totalAiCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'photoUrl', 'uiLanguage', 'aiLanguage', 'themeMode', 'planTier', 'dailyAiCount', 'dailyResetDate', 'totalAiCount', 'diamondBalance', 'last72hBonusAtMillis', 'shareRewardCount', 'lastShareDate', 'lastCouponCode', 'createdAt', 'updatedAt']) &&
+                       (!('diamondBalance' in incoming()) || incoming().diamondBalance <= 100) &&
+                       (!('last72hBonusAtMillis' in incoming()) || incoming().last72hBonusAtMillis == 0) &&
+                       (!('shareRewardCount' in incoming()) || incoming().shareRewardCount == 0) &&
+                       (!('lastShareDate' in incoming()) || incoming().lastShareDate == '') &&
+                       (!('lastCouponCode' in incoming()) || incoming().lastCouponCode == '') &&
                        isValidTimestamp(incoming().createdAt) &&
                        isValidTimestamp(incoming().updatedAt) &&
                        isValidUserProfile(incoming());
@@ -186,10 +216,34 @@ service cloud.firestore {
                        incoming().createdAt == existing().createdAt &&
                        isValidTimestamp(incoming().updatedAt) &&
                        (
-                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'uiLanguage', 'aiLanguage', 'themeMode', 'planTier', 'dailyAiCount', 'dailyResetDate', 'totalAiCount', 'updatedAt'])) ||
+                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'uiLanguage', 'aiLanguage', 'themeMode', 'planTier', 'dailyAiCount', 'dailyResetDate', 'totalAiCount', 'diamondBalance', 'updatedAt'])) ||
                          (isOwner(userId) &&
                           incoming().planTier == existing().planTier &&
-                          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'uiLanguage', 'aiLanguage', 'themeMode', 'dailyAiCount', 'dailyResetDate', 'totalAiCount', 'updatedAt']))
+                          (
+                            (incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'uiLanguage', 'aiLanguage', 'themeMode', 'dailyAiCount', 'dailyResetDate', 'totalAiCount', 'diamondBalance', 'updatedAt']) &&
+                             (!('diamondBalance' in incoming()) || incoming().diamondBalance <= existingDiamonds())) ||
+                            (incoming().diff(existing()).affectedKeys().hasOnly(['diamondBalance', 'last72hBonusAtMillis', 'updatedAt']) &&
+                             incoming().last72hBonusAtMillis is int &&
+                             incoming().last72hBonusAtMillis >= request.time.toMillis() - 300000 &&
+                             incoming().last72hBonusAtMillis <= request.time.toMillis() + 300000 &&
+                             (!('last72hBonusAtMillis' in existing()) || existing().last72hBonusAtMillis == 0 || incoming().last72hBonusAtMillis - existing().last72hBonusAtMillis >= 259200000) &&
+                             incoming().diamondBalance <= existingDiamonds() + 100) ||
+                            (incoming().diff(existing()).affectedKeys().hasOnly(['diamondBalance', 'shareRewardCount', 'lastShareDate', 'updatedAt']) &&
+                             incoming().lastShareDate is string &&
+                             incoming().lastShareDate.size() == 10 &&
+                             (!('lastShareDate' in existing()) || incoming().lastShareDate != existing().lastShareDate) &&
+                             (!('shareRewardCount' in existing()) ? incoming().shareRewardCount == 1 : incoming().shareRewardCount == existing().shareRewardCount + 1) &&
+                             incoming().diamondBalance <= existingDiamonds() + 100) ||
+                            (incoming().diff(existing()).affectedKeys().hasOnly(['diamondBalance', 'lastCouponCode', 'updatedAt']) &&
+                             incoming().lastCouponCode is string &&
+                             isValidId(incoming().lastCouponCode) &&
+                             !exists(/databases/$(database)/documents/users/$(userId)/couponRedemptions/$(incoming().lastCouponCode)) &&
+                             existsAfter(/databases/$(database)/documents/users/$(userId)/couponRedemptions/$(incoming().lastCouponCode)) &&
+                             exists(/databases/$(database)/documents/coupons/$(incoming().lastCouponCode)) &&
+                             get(/databases/$(database)/documents/coupons/$(incoming().lastCouponCode)).data.active == true &&
+                             get(/databases/$(database)/documents/coupons/$(incoming().lastCouponCode)).data.usedCount < get(/databases/$(database)/documents/coupons/$(incoming().lastCouponCode)).data.maxUses &&
+                             incoming().diamondBalance == existingDiamonds() + get(/databases/$(database)/documents/coupons/$(incoming().lastCouponCode)).data.diamondReward)
+                          ))
                        );
 
       allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
@@ -338,6 +392,24 @@ service cloud.firestore {
 
         allow delete: if isValidId(recordId) && (isOwner(userId) || isAdmin());
       }
+
+      // 7b. Single-Use Coupon Redemptions
+      match /couponRedemptions/{code} {
+        allow get, list: if isOwner(userId) || isAdmin();
+
+        allow create: if isOwner(userId) &&
+                         isValidId(code) &&
+                         !exists(/databases/$(database)/documents/users/$(userId)/couponRedemptions/$(code)) &&
+                         incoming().keys().hasAll(['userId', 'code', 'diamondReward', 'redeemedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'code', 'diamondReward', 'redeemedAt']) &&
+                         incoming().userId == userId &&
+                         incoming().code == code &&
+                         incoming().diamondReward is int && incoming().diamondReward >= 1 && incoming().diamondReward <= 50000 &&
+                         isValidTimestamp(incoming().redeemedAt);
+
+        allow update: if false;
+        allow delete: if isValidId(code) && (isOwner(userId) || isAdmin());
+      }
     }
 
     // 8. Feedback (owner can create & read own; admin can triage/update status)
@@ -399,7 +471,7 @@ service cloud.firestore {
       allow create: if isAdmin() &&
                        isValidId(settingId) &&
                        incoming().keys().hasAll(['freeDailyLimit', 'proDailyLimit', 'premiumDailyLimit', 'maxFileSizeMb', 'updatedBy', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['freeDailyLimit', 'proDailyLimit', 'premiumDailyLimit', 'maxFileSizeMb', 'proPricePkr', 'premiumPricePkr', 'easypaisaNumber', 'easypaisaTitle', 'jazzcashNumber', 'jazzcashTitle', 'cardCheckoutUrl', 'updatedBy', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['freeDailyLimit', 'proDailyLimit', 'premiumDailyLimit', 'freeMonthlyDiamonds', 'proPackageDiamonds', 'premiumPackageDiamonds', 'bonus72hDiamonds', 'shareRewardDiamonds', 'maxFileSizeMb', 'proPricePkr', 'premiumPricePkr', 'easypaisaNumber', 'easypaisaTitle', 'jazzcashNumber', 'jazzcashTitle', 'cardCheckoutUrl', 'updatedBy', 'updatedAt']) &&
                        isValidTimestamp(incoming().updatedAt) &&
                        isValidPlanSettings(incoming());
 
@@ -407,7 +479,7 @@ service cloud.firestore {
                        isValidId(settingId) &&
                        isValidPlanSettings(incoming()) &&
                        isValidTimestamp(incoming().updatedAt) &&
-                       incoming().diff(existing()).affectedKeys().hasOnly(['freeDailyLimit', 'proDailyLimit', 'premiumDailyLimit', 'maxFileSizeMb', 'proPricePkr', 'premiumPricePkr', 'easypaisaNumber', 'easypaisaTitle', 'jazzcashNumber', 'jazzcashTitle', 'cardCheckoutUrl', 'updatedBy', 'updatedAt']);
+                       incoming().diff(existing()).affectedKeys().hasOnly(['freeDailyLimit', 'proDailyLimit', 'premiumDailyLimit', 'freeMonthlyDiamonds', 'proPackageDiamonds', 'premiumPackageDiamonds', 'bonus72hDiamonds', 'shareRewardDiamonds', 'maxFileSizeMb', 'proPricePkr', 'premiumPricePkr', 'easypaisaNumber', 'easypaisaTitle', 'jazzcashNumber', 'jazzcashTitle', 'cardCheckoutUrl', 'updatedBy', 'updatedAt']);
 
       allow delete: if isAdmin() && isValidId(settingId);
     }
@@ -453,6 +525,41 @@ service cloud.firestore {
                        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt']);
 
       allow delete: if isValidId(requestId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // 13. Promo Coupons (Admin manages coupons; signed-in users may lookup & atomically redeem once)
+    match /coupons/{code} {
+      allow get: if isValidId(code) && isSignedIn();
+      allow list: if isAdmin();
+
+      allow create: if isAdmin() &&
+                       isValidId(code) &&
+                       incoming().code == code &&
+                       incoming().usedCount == 0 &&
+                       incoming().createdBy == request.auth.uid &&
+                       incoming().keys().hasAll(['code', 'diamondReward', 'maxUses', 'usedCount', 'active', 'createdBy', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['code', 'diamondReward', 'maxUses', 'usedCount', 'active', 'createdBy', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidCoupon(incoming());
+
+      allow update: if isValidId(code) &&
+                       isValidCoupon(incoming()) &&
+                       incoming().code == existing().code &&
+                       incoming().createdBy == existing().createdBy &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       (
+                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['diamondReward', 'maxUses', 'active', 'updatedAt'])) ||
+                         (isSignedIn() &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['usedCount', 'updatedAt']) &&
+                          existing().active == true &&
+                          incoming().usedCount == existing().usedCount + 1 &&
+                          incoming().usedCount <= existing().maxUses &&
+                          existsAfter(/databases/$(database)/documents/users/$(request.auth.uid)/couponRedemptions/$(code)))
+                       );
+
+      allow delete: if isAdmin() && isValidId(code);
     }
   }
 }

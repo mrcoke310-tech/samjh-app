@@ -74,8 +74,8 @@ import com.example.ui.components.LiveCyberHorizonBackground
 import com.example.ui.components.LoadingThinkingCard
 import com.example.ui.components.SamajhSubTopBar
 import com.example.ui.theme.AmberWarning
-import com.example.ui.theme.CyanAccent
-import com.example.ui.theme.DeepPurple
+import com.example.ui.theme.AuroraCyan
+import com.example.ui.theme.AuroraJade
 import com.example.ui.theme.EmeraldSuccess
 import com.example.utils.DocumentProcessor
 import com.example.viewmodel.SamajhToolsViewModel
@@ -112,7 +112,7 @@ fun MultimodalMediaAnalyzerScreen(
     }
 
     val accentColor = when (mode) {
-        MediaToolMode.DOCUMENT -> CyanAccent
+        MediaToolMode.DOCUMENT -> AuroraCyan
         MediaToolMode.PDF -> AmberWarning
         MediaToolMode.IMAGE -> EmeraldSuccess
     }
@@ -209,9 +209,9 @@ fun MultimodalMediaAnalyzerScreen(
                     item {
                         Hologram3DHeaderBanner(
                             badge = when (mode) {
-                                MediaToolMode.DOCUMENT -> "2090 DOC SCANNER"
-                                MediaToolMode.PDF -> "2090 PDF SCANNER"
-                                MediaToolMode.IMAGE -> "2090 PHOTO VISION"
+                                MediaToolMode.DOCUMENT -> "NEXORA DOC SCANNER"
+                                MediaToolMode.PDF -> "NEXORA PDF SCANNER"
+                                MediaToolMode.IMAGE -> "NEXORA PHOTO VISION"
                             },
                             title = title,
                             subtitle = when (mode) {
@@ -347,7 +347,7 @@ fun MultimodalMediaAnalyzerScreen(
                     }
 
                     item {
-                        Futuristic3DTiltCard(accentColor = DeepPurple) {
+                        Futuristic3DTiltCard(accentColor = AuroraJade) {
                             Column(
                                 modifier = Modifier.padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -407,7 +407,12 @@ fun MultimodalMediaAnalyzerScreen(
                                 ) {
                                     Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(8.dp))
-                                    Text("Analyze with Nexora AI")
+                                    val modeCost = when (mode) {
+                                        MediaToolMode.DOCUMENT -> AiFeatureKey.DOCUMENT.diamondCost
+                                        MediaToolMode.PDF -> AiFeatureKey.PDF.diamondCost
+                                        MediaToolMode.IMAGE -> AiFeatureKey.IMAGE.diamondCost
+                                    }
+                                    Text("Analyze with Nexora AI (◆ $modeCost)")
                                 }
                             }
                         }

@@ -32,6 +32,10 @@
             android:name=".notifications.ReminderReceiver"
             android:exported="false" />
 
+        <receiver
+            android:name=".notifications.Bonus72hReceiver"
+            android:exported="false" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

@@ -46,9 +46,9 @@ import com.example.ui.components.FuturisticHudBadge
 import com.example.ui.components.LanguageSelectorRow
 import com.example.ui.components.Live3DNeuralOrb
 import com.example.ui.components.LiveCyberHorizonBackground
-import com.example.ui.theme.CyanAccent
-import com.example.ui.theme.DeepPurple
-import com.example.ui.theme.ElectricBlue
+import com.example.ui.theme.AuroraCyan
+import com.example.ui.theme.AuroraJade
+import com.example.ui.theme.CelestialAzure
 
 @Composable
 fun AuthOnboardingScreen(
@@ -94,7 +94,7 @@ fun AuthOnboardingScreen(
                             modifier = Modifier
                                 .size(42.dp)
                                 .clip(CircleShape)
-                                .background(Brush.linearGradient(listOf(DeepPurple, CyanAccent))),
+                                .background(Brush.linearGradient(listOf(AuroraJade, AuroraCyan))),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -125,7 +125,7 @@ fun AuthOnboardingScreen(
                 )
 
                 Futuristic3DTiltCard(
-                    accentColor = CyanAccent,
+                    accentColor = AuroraCyan,
                     cornerRadius = 24.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -139,7 +139,7 @@ fun AuthOnboardingScreen(
                         FuturisticHudBadge(
                             text = "INTERACTIVE 3D NEURAL CORE",
                             icon = Icons.Rounded.AutoAwesome,
-                            accentColor = CyanAccent
+                            accentColor = AuroraCyan
                         )
                         Live3DNeuralOrb(
                             orbSize = orbSize,
@@ -176,7 +176,7 @@ fun AuthOnboardingScreen(
                                     Icon(
                                         imageVector = Icons.Rounded.CheckCircle,
                                         contentDescription = null,
-                                        tint = ElectricBlue,
+                                        tint = CelestialAzure,
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Text(

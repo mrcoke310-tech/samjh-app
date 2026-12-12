@@ -6,6 +6,15 @@ import com.google.firebase.firestore.DocumentId
 import com.google.firebase.firestore.IgnoreExtraProperties
 import com.google.firebase.firestore.ServerTimestamp
 
+object NexoraEconomy {
+    const val BONUS_72H_INTERVAL_MS: Long = 72L * 3600L * 1000L // 259,200,000 ms (72 hours)
+    const val DEFAULT_FREE_DIAMONDS: Long = 100L
+    const val DEFAULT_PRO_DIAMONDS: Long = 1500L
+    const val DEFAULT_PREMIUM_DIAMONDS: Long = 5000L
+    const val DEFAULT_BONUS_72H_DIAMONDS: Long = 25L
+    const val DEFAULT_SHARE_DIAMONDS: Long = 15L
+}
+
 enum class UiLanguage(val label: String, val nativeLabel: String, val isRtl: Boolean) {
     ENGLISH("English", "English", false),
     URDU("Urdu", "اردو", true),
@@ -29,10 +38,15 @@ enum class AiLanguage(val label: String, val promptInstruction: String) {
     }
 }
 
-enum class PlanTier(val displayName: String, val defaultDailyLimit: Int, val priceLabel: String) {
-    FREE("Free", 50, "Free"),
-    PRO("Pro", 300, "PKR 1,490 / mo"),
-    PREMIUM("Premium", 1500, "PKR 3,490 / mo");
+enum class PlanTier(
+    val displayName: String,
+    val defaultDailyLimit: Int,
+    val defaultDiamonds: Long,
+    val priceLabel: String
+) {
+    FREE("Free", 50, NexoraEconomy.DEFAULT_FREE_DIAMONDS, "Free"),
+    PRO("Pro", 300, NexoraEconomy.DEFAULT_PRO_DIAMONDS, "PKR 1,490 / mo"),
+    PREMIUM("Premium", 1500, NexoraEconomy.DEFAULT_PREMIUM_DIAMONDS, "PKR 3,490 / mo");
 
     companion object {
         fun fromRaw(raw: String?): PlanTier =
@@ -91,15 +105,17 @@ enum class LibraryItemType(val label: String) {
     }
 }
 
-enum class AiFeatureKey(val label: String) {
-    CHAT("AI Chat"),
-    DOCUMENT("Document Analyzer"),
-    PDF("PDF Tools"),
-    IMAGE("Image Analyzer"),
-    WRITING("Writing Studio"),
-    TRANSLATOR("Translator"),
-    VOICE("Voice Assistant"),
-    FUTURISTIC("Futuristic AI Lab");
+enum class AiFeatureKey(val label: String, val diamondCost: Long) {
+    CHAT("AI Chat", 2L),
+    TRANSLATOR("Translator", 2L),
+    VOICE("Voice Assistant", 3L),
+    WRITING("Writing Studio", 4L),
+    QUIZ("Quiz Practice", 5L),
+    CODE("Code Helper", 5L),
+    IMAGE("Image Analyzer", 6L),
+    DOCUMENT("Document Analyzer", 7L),
+    PDF("PDF Tools", 8L),
+    FUTURISTIC("Pro AI Lab", 10L);
 
     companion object {
         fun fromRaw(raw: String?): AiFeatureKey =
@@ -173,6 +189,11 @@ data class UserProfile(
     val dailyAiCount: Long = 0L,
     val dailyResetDate: String = "",
     val totalAiCount: Long = 0L,
+    val diamondBalance: Long = NexoraEconomy.DEFAULT_FREE_DIAMONDS,
+    val last72hBonusAtMillis: Long = 0L,
+    val shareRewardCount: Long = 0L,
+    val lastShareDate: String = "",
+    val lastCouponCode: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
@@ -291,6 +312,11 @@ data class PlanSettings(
     val freeDailyLimit: Long = 50L,
     val proDailyLimit: Long = 300L,
     val premiumDailyLimit: Long = 1500L,
+    val freeMonthlyDiamonds: Long = NexoraEconomy.DEFAULT_FREE_DIAMONDS,
+    val proPackageDiamonds: Long = NexoraEconomy.DEFAULT_PRO_DIAMONDS,
+    val premiumPackageDiamonds: Long = NexoraEconomy.DEFAULT_PREMIUM_DIAMONDS,
+    val bonus72hDiamonds: Long = NexoraEconomy.DEFAULT_BONUS_72H_DIAMONDS,
+    val shareRewardDiamonds: Long = NexoraEconomy.DEFAULT_SHARE_DIAMONDS,
     val maxFileSizeMb: Long = 20L,
     val proPricePkr: Long = 1490L,
     val premiumPricePkr: Long = 3490L,
@@ -320,7 +346,7 @@ data class UpgradeRequest(
     val userName: String = "",
     val userEmail: String = "",
     val requestedPlan: String = PlanTier.PRO.name,
-    val paymentMethod: String = PaymentMethod.EASYPAISA.name,
+    val paymentMethod: String = PaymentMethod.JAZZCASH.name,
     val amountPkr: Long = 1490L,
     val senderAccount: String = "",
     val transactionRef: String = "",
@@ -328,6 +354,20 @@ data class UpgradeRequest(
     val notes: String = "",
     val status: String = UpgradeRequestStatus.PENDING.name,
     val adminNote: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+)
+
+@Keep
+@IgnoreExtraProperties
+data class CouponCode(
+    @DocumentId val id: String = "",
+    val code: String = "",
+    val diamondReward: Long = 50L,
+    val maxUses: Long = 100L,
+    val usedCount: Long = 0L,
+    val active: Boolean = true,
+    val createdBy: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 )

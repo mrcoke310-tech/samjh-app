@@ -28,8 +28,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ConfirmationNumber
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Email
@@ -77,8 +79,10 @@ import androidx.compose.ui.unit.dp
 import com.example.i18n.LocalAppStrings
 import com.example.model.AdminRecord
 import com.example.model.Announcement
+import com.example.model.CouponCode
 import com.example.model.FeedbackCategory
 import com.example.model.FeedbackStatus
+import com.example.model.NexoraEconomy
 import com.example.model.PaymentMethod
 import com.example.model.PlanSettings
 import com.example.model.PlanTier
@@ -89,9 +93,12 @@ import com.example.model.UserFeedback
 import com.example.model.UserProfile
 import com.example.ui.components.ConfirmDangerDialog
 import com.example.ui.components.ErrorBannerCard
+import com.example.ui.components.Live3DDiamondIcon
 import com.example.ui.components.LoadingThinkingCard
 import com.example.ui.components.SamajhSubTopBar
 import com.example.ui.theme.AmberWarning
+import com.example.ui.theme.AuroraCyan
+import com.example.ui.theme.DiamondGoldBright
 import com.example.ui.theme.EmeraldSuccess
 import com.example.utils.DocumentProcessor
 
@@ -106,10 +113,12 @@ fun AdminDashboardScreen(
     announcementsState: UiState<List<Announcement>>,
     adminRecordsState: UiState<List<AdminRecord>>,
     upgradeRequestsState: UiState<List<UpgradeRequest>>,
+    couponsState: UiState<List<CouponCode>>,
     planSettings: PlanSettings,
     onBack: () -> Unit,
     onUpdateUserPlan: (String, PlanTier) -> Unit,
     onResetUserQuota: (String) -> Unit,
+    onAdjustUserDiamonds: (String, Long) -> Unit,
     onDeleteUser: (String) -> Unit,
     onUpdateFeedbackStatus: (String, FeedbackStatus) -> Unit,
     onApproveUpgrade: (UserFeedback, PlanTier) -> Unit,
@@ -119,6 +128,9 @@ fun AdminDashboardScreen(
     onCreateAnnouncement: (String, String) -> Unit,
     onToggleAnnouncement: (Announcement) -> Unit,
     onDeleteAnnouncement: (String) -> Unit,
+    onCreateCoupon: (String, Long, Long) -> Unit,
+    onToggleCoupon: (CouponCode) -> Unit,
+    onDeleteCoupon: (String) -> Unit,
     onSavePlanSettings: (
         free: Long,
         pro: Long,
@@ -130,7 +142,12 @@ fun AdminDashboardScreen(
         easypaisaTitle: String,
         jazzcashNumber: String,
         jazzcashTitle: String,
-        cardCheckoutUrl: String
+        cardCheckoutUrl: String,
+        freeMonthlyDiamonds: Long,
+        proPackageDiamonds: Long,
+        premiumPackageDiamonds: Long,
+        bonus72hDiamonds: Long,
+        shareRewardDiamonds: Long
     ) -> Unit,
     onGrantAdmin: (String, String) -> Unit,
     onRevokeAdmin: (String) -> Unit,
@@ -228,7 +245,8 @@ fun AdminDashboardScreen(
                     }
                 )
                 Tab(selected = selectedTab == 3, onClick = { selectedTab = 3 }, text = { Text("Feedback") })
-                Tab(selected = selectedTab == 4, onClick = { selectedTab = 4 }, text = { Text("Config") })
+                Tab(selected = selectedTab == 4, onClick = { selectedTab = 4 }, text = { Text("Coupons") })
+                Tab(selected = selectedTab == 5, onClick = { selectedTab = 5 }, text = { Text("Config") })
             }
 
             when (selectedTab) {
@@ -247,6 +265,7 @@ fun AdminDashboardScreen(
                     allRequests = allRequests,
                     onUpdateUserPlan = onUpdateUserPlan,
                     onResetUserQuota = onResetUserQuota,
+                    onAdjustUserDiamonds = onAdjustUserDiamonds,
                     onDeleteUser = onDeleteUser,
                     onOpenUserReceipts = { user -> selectedUserForReceipts = user }
                 )
@@ -263,7 +282,13 @@ fun AdminDashboardScreen(
                     onApproveUpgrade = onApproveUpgrade,
                     onDeleteFeedback = onDeleteFeedback
                 )
-                4 -> AdminConfigTab(
+                4 -> AdminCouponsTab(
+                    couponsState = couponsState,
+                    onCreateCoupon = onCreateCoupon,
+                    onToggleCoupon = onToggleCoupon,
+                    onDeleteCoupon = onDeleteCoupon
+                )
+                5 -> AdminConfigTab(
                     isMasterAdmin = isMasterAdmin,
                     announcementsState = announcementsState,
                     adminRecordsState = adminRecordsState,
@@ -591,6 +616,7 @@ private fun AdminUsersTab(
     allRequests: List<UpgradeRequest>,
     onUpdateUserPlan: (String, PlanTier) -> Unit,
     onResetUserQuota: (String) -> Unit,
+    onAdjustUserDiamonds: (String, Long) -> Unit,
     onDeleteUser: (String) -> Unit,
     onOpenUserReceipts: (UserProfile) -> Unit
 ) {
@@ -703,7 +729,7 @@ private fun AdminUsersTab(
                                                 )
                                             }
                                             Text(
-                                                "Today: $usedToday • Total: ${user.totalAiCount} • Lang: ${user.uiLanguage}",
+                                                "Today: $usedToday • ◆ ${user.diamondBalance} • Total: ${user.totalAiCount} • Lang: ${user.uiLanguage}",
                                                 style = MaterialTheme.typography.bodySmall
                                             )
                                             Text(
@@ -749,16 +775,27 @@ private fun AdminUsersTab(
                                                 )
                                             }
                                         }
-                                        OutlinedButton(
-                                            onClick = { onOpenUserReceipts(user) },
-                                            modifier = Modifier.testTag("user_receipts_button_$uid")
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
-                                            Icon(Icons.Rounded.ReceiptLong, contentDescription = null, modifier = Modifier.size(16.dp))
-                                            Spacer(Modifier.width(4.dp))
-                                            Text(
-                                                if (pendingUserReceipts > 0) "Receipts (${userReceipts.size} • $pendingUserReceipts new)"
-                                                else "Receipts (${userReceipts.size})"
-                                            )
+                                            OutlinedButton(onClick = { onAdjustUserDiamonds(uid, 50L) }) {
+                                                Text("+50 ◆")
+                                            }
+                                            OutlinedButton(onClick = { onAdjustUserDiamonds(uid, 200L) }) {
+                                                Text("+200 ◆")
+                                            }
+                                            OutlinedButton(
+                                                onClick = { onOpenUserReceipts(user) },
+                                                modifier = Modifier.testTag("user_receipts_button_$uid")
+                                            ) {
+                                                Icon(Icons.Rounded.ReceiptLong, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                Spacer(Modifier.width(4.dp))
+                                                Text(
+                                                    if (pendingUserReceipts > 0) "Receipts (${userReceipts.size} • $pendingUserReceipts new)"
+                                                    else "Receipts (${userReceipts.size})"
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -1153,6 +1190,153 @@ private fun AdminFeedbackTab(
 }
 
 @Composable
+private fun AdminCouponsTab(
+    couponsState: UiState<List<CouponCode>>,
+    onCreateCoupon: (String, Long, Long) -> Unit,
+    onToggleCoupon: (CouponCode) -> Unit,
+    onDeleteCoupon: (String) -> Unit
+) {
+    val clipboard = LocalClipboardManager.current
+    var couponCode by remember { mutableStateOf("") }
+    var diamondReward by remember { mutableStateOf("50") }
+    var maxUses by remember { mutableStateOf("100") }
+
+    LazyColumn(
+        modifier = Modifier
+            .widthIn(max = 900.dp)
+            .imePadding(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Live3DDiamondIcon(
+                            size = 26.dp,
+                            primaryColor = AuroraCyan,
+                            highlightColor = DiamondGoldBright
+                        )
+                        Text(
+                            "Create Promo Coupon Code",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Text(
+                        "Create custom promo codes (e.g., XYZ50 -> 50 ◆) that each user can redeem once inside Nexora AI.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = couponCode,
+                        onValueChange = { couponCode = it.uppercase().filter { ch -> ch.isLetterOrDigit() || ch == '_' || ch == '-' } },
+                        label = { Text("Coupon Code (A-Z, 0-9)") },
+                        placeholder = { Text("e.g., XYZ50") },
+                        leadingIcon = { Icon(Icons.Rounded.ConfirmationNumber, contentDescription = null) },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("admin_coupon_code_input")
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = diamondReward,
+                            onValueChange = { diamondReward = it.filter { ch -> ch.isDigit() } },
+                            label = { Text("Reward (◆)") },
+                            singleLine = true,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("admin_coupon_reward_input")
+                        )
+                        OutlinedTextField(
+                            value = maxUses,
+                            onValueChange = { maxUses = it.filter { ch -> ch.isDigit() } },
+                            label = { Text("Max Uses") },
+                            singleLine = true,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("admin_coupon_max_uses_input")
+                        )
+                    }
+                    Button(
+                        onClick = {
+                            val reward = diamondReward.toLongOrNull() ?: 50L
+                            val limit = maxUses.toLongOrNull() ?: 100L
+                            onCreateCoupon(couponCode, reward, limit)
+                            couponCode = ""
+                        },
+                        enabled = couponCode.trim().length >= 3,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("admin_create_coupon_button")
+                    ) {
+                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Create Coupon Code")
+                    }
+                }
+            }
+        }
+
+        when (couponsState) {
+            is UiState.Loading -> item { LoadingThinkingCard("Loading coupons...") }
+            is UiState.Error -> item { ErrorBannerCard(couponsState.message) }
+            is UiState.Success -> {
+                val coupons = couponsState.data
+                if (coupons.isEmpty()) {
+                    item {
+                        Text(
+                            "No coupon codes created yet.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else {
+                    items(coupons, key = { it.code.ifBlank { it.id } }) { coupon ->
+                        val codeId = coupon.code.ifBlank { coupon.id }
+                        ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "$codeId • +${coupon.diamondReward} ◆",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = "Used: ${coupon.usedCount} / ${coupon.maxUses} • ${if (coupon.active) "Active" else "Paused"}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                IconButton(onClick = { clipboard.setText(AnnotatedString(codeId)) }) {
+                                    Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy coupon code")
+                                }
+                                Switch(checked = coupon.active, onCheckedChange = { onToggleCoupon(coupon) })
+                                IconButton(onClick = { onDeleteCoupon(codeId) }) {
+                                    Icon(
+                                        Icons.Rounded.DeleteOutline,
+                                        contentDescription = "Delete coupon",
+                                        tint = MaterialTheme.colorScheme.error
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun AdminConfigTab(
     isMasterAdmin: Boolean,
     announcementsState: UiState<List<Announcement>>,
@@ -1172,7 +1356,12 @@ private fun AdminConfigTab(
         easypaisaTitle: String,
         jazzcashNumber: String,
         jazzcashTitle: String,
-        cardCheckoutUrl: String
+        cardCheckoutUrl: String,
+        freeMonthlyDiamonds: Long,
+        proPackageDiamonds: Long,
+        premiumPackageDiamonds: Long,
+        bonus72hDiamonds: Long,
+        shareRewardDiamonds: Long
     ) -> Unit,
     onGrantAdmin: (String, String) -> Unit,
     onRevokeAdmin: (String) -> Unit
@@ -1181,6 +1370,12 @@ private fun AdminConfigTab(
     var proLimit by remember(planSettings) { mutableStateOf(planSettings.proDailyLimit.toString()) }
     var premiumLimit by remember(planSettings) { mutableStateOf(planSettings.premiumDailyLimit.toString()) }
     var maxMb by remember(planSettings) { mutableStateOf(planSettings.maxFileSizeMb.toString()) }
+
+    var freeMonthlyDiamonds by remember(planSettings) { mutableStateOf(planSettings.freeMonthlyDiamonds.toString()) }
+    var proPackageDiamonds by remember(planSettings) { mutableStateOf(planSettings.proPackageDiamonds.toString()) }
+    var premiumPackageDiamonds by remember(planSettings) { mutableStateOf(planSettings.premiumPackageDiamonds.toString()) }
+    var bonus72hDiamonds by remember(planSettings) { mutableStateOf(planSettings.bonus72hDiamonds.toString()) }
+    var shareRewardDiamonds by remember(planSettings) { mutableStateOf(planSettings.shareRewardDiamonds.toString()) }
 
     var proPricePkr by remember(planSettings) { mutableStateOf(planSettings.proPricePkr.toString()) }
     var premiumPricePkr by remember(planSettings) { mutableStateOf(planSettings.premiumPricePkr.toString()) }
@@ -1206,7 +1401,7 @@ private fun AdminConfigTab(
         item {
             ElevatedCard(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Plan Quotas, Pricing & Admin JazzCash Number", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("Plan Quotas, Diamond Economy & Admin JazzCash", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(value = freeLimit, onValueChange = { freeLimit = it }, label = { Text("Free/day") }, modifier = Modifier.weight(1f), singleLine = true)
                         OutlinedTextField(value = proLimit, onValueChange = { proLimit = it }, label = { Text("Pro/day") }, modifier = Modifier.weight(1f), singleLine = true)
@@ -1214,6 +1409,15 @@ private fun AdminConfigTab(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(value = premiumLimit, onValueChange = { premiumLimit = it }, label = { Text("Prem/day") }, modifier = Modifier.weight(1f), singleLine = true)
                         OutlinedTextField(value = maxMb, onValueChange = { maxMb = it }, label = { Text("Max MB") }, modifier = Modifier.weight(1f), singleLine = true)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(value = freeMonthlyDiamonds, onValueChange = { freeMonthlyDiamonds = it }, label = { Text("Free ◆") }, modifier = Modifier.weight(1f), singleLine = true)
+                        OutlinedTextField(value = proPackageDiamonds, onValueChange = { proPackageDiamonds = it }, label = { Text("Pro ◆") }, modifier = Modifier.weight(1f), singleLine = true)
+                        OutlinedTextField(value = premiumPackageDiamonds, onValueChange = { premiumPackageDiamonds = it }, label = { Text("Prem ◆") }, modifier = Modifier.weight(1f), singleLine = true)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(value = bonus72hDiamonds, onValueChange = { bonus72hDiamonds = it }, label = { Text("72h Chest ◆") }, modifier = Modifier.weight(1f), singleLine = true)
+                        OutlinedTextField(value = shareRewardDiamonds, onValueChange = { shareRewardDiamonds = it }, label = { Text("Share Reward ◆") }, modifier = Modifier.weight(1f), singleLine = true)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(value = proPricePkr, onValueChange = { proPricePkr = it }, label = { Text("Pro PKR") }, modifier = Modifier.weight(1f), singleLine = true)
@@ -1235,9 +1439,14 @@ private fun AdminConfigTab(
                                 proLimit = "300"
                                 premiumLimit = "1500"
                                 maxMb = "20"
+                                freeMonthlyDiamonds = NexoraEconomy.DEFAULT_FREE_DIAMONDS.toString()
+                                proPackageDiamonds = NexoraEconomy.DEFAULT_PRO_DIAMONDS.toString()
+                                premiumPackageDiamonds = NexoraEconomy.DEFAULT_PREMIUM_DIAMONDS.toString()
+                                bonus72hDiamonds = NexoraEconomy.DEFAULT_BONUS_72H_DIAMONDS.toString()
+                                shareRewardDiamonds = NexoraEconomy.DEFAULT_SHARE_DIAMONDS.toString()
                             },
                             modifier = Modifier.weight(1f)
-                        ) { Text("Recommended 50/300/1500") }
+                        ) { Text("Reset Recommended") }
                         Button(
                             onClick = {
                                 onSavePlanSettings(
@@ -1251,7 +1460,12 @@ private fun AdminConfigTab(
                                     easypaisaTitle,
                                     jazzcashNumber,
                                     jazzcashTitle,
-                                    cardCheckoutUrl
+                                    cardCheckoutUrl,
+                                    freeMonthlyDiamonds.toLongOrNull() ?: NexoraEconomy.DEFAULT_FREE_DIAMONDS,
+                                    proPackageDiamonds.toLongOrNull() ?: NexoraEconomy.DEFAULT_PRO_DIAMONDS,
+                                    premiumPackageDiamonds.toLongOrNull() ?: NexoraEconomy.DEFAULT_PREMIUM_DIAMONDS,
+                                    bonus72hDiamonds.toLongOrNull() ?: NexoraEconomy.DEFAULT_BONUS_72H_DIAMONDS,
+                                    shareRewardDiamonds.toLongOrNull() ?: NexoraEconomy.DEFAULT_SHARE_DIAMONDS
                                 )
                             },
                             modifier = Modifier.weight(1f)

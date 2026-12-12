@@ -94,8 +94,8 @@ import com.example.ui.components.LiveCyberHorizonBackground
 import com.example.ui.components.LoadingThinkingCard
 import com.example.ui.components.SamajhSubTopBar
 import com.example.ui.theme.AmberWarning
-import com.example.ui.theme.CyanAccent
-import com.example.ui.theme.DeepPurple
+import com.example.ui.theme.AuroraCyan
+import com.example.ui.theme.AuroraJade
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.RoseError
 import com.example.utils.DocumentProcessor
@@ -208,10 +208,10 @@ fun DailyPlannerContent(
             ) {
             item {
                 Hologram3DHeaderBanner(
-                    badge = "2090 DAILY PLANNER",
+                    badge = "SMART DAILY PLANNER",
                     title = strings.featDailyPlanner,
                     subtitle = "Keep your daily and weekly tasks neat and easy to track.",
-                    accentColor = CyanAccent,
+                    accentColor = AuroraCyan,
                     steps = listOf("Tap + to add task", "Filter Today or Week", "Tick box when done"),
                     orbSize = 56.dp
                 )
@@ -511,10 +511,10 @@ fun SmartRemindersContent(
             ) {
                 item {
                     Hologram3DHeaderBanner(
-                        badge = "2090 TIME ALERTS",
+                        badge = "SMART TIME ALERTS",
                         title = strings.featSmartReminders,
                         subtitle = "Set quick alerts for bills, calls, medicines, or study times.",
-                        accentColor = DeepPurple,
+                        accentColor = AuroraJade,
                         steps = listOf("Tap + to add alert", "Pick how soon", "Get notified on time"),
                         orbSize = 56.dp
                     )
@@ -539,7 +539,7 @@ fun SmartRemindersContent(
                         val formatter = SimpleDateFormat("EEE, MMM d • h:mm a", Locale.getDefault())
                         items(reminders, key = { it.id }) { item ->
                             Futuristic3DTiltCard(
-                                accentColor = if (item.completed) EmeraldSuccess else DeepPurple,
+                                accentColor = if (item.completed) EmeraldSuccess else AuroraJade,
                                 cornerRadius = 18.dp,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -723,7 +723,7 @@ fun PersonalLibraryScreen(
                 ) {
             item {
                 Hologram3DHeaderBanner(
-                    badge = "2090 SAVED VAULT",
+                    badge = "PRIVATE SAVED VAULT",
                     title = strings.featSavedHistory,
                     subtitle = "All your saved AI answers, study notes & reports in one safe place.",
                     accentColor = EmeraldSuccess,
@@ -793,7 +793,7 @@ fun PersonalLibraryScreen(
                     } else {
                         items(filtered, key = { it.id }) { item ->
                             Futuristic3DTiltCard(
-                                accentColor = CyanAccent,
+                                accentColor = AuroraCyan,
                                 cornerRadius = 18.dp,
                                 onClick = { activeItem = item },
                                 modifier = Modifier.fillMaxWidth()

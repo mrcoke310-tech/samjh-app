@@ -1,5 +1,11 @@
 package com.example.ui.screens
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -17,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
@@ -30,19 +37,23 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.Campaign
+import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.ConfirmationNumber
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.ImageSearch
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Quiz
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Button
@@ -52,6 +63,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -67,12 +79,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.example.i18n.LocalAppStrings
+import com.example.model.AiFeatureKey
 import com.example.model.Announcement
+import com.example.model.NexoraEconomy
 import com.example.model.PlanSettings
 import com.example.model.PlanTier
 import com.example.model.PlannerTask
@@ -83,18 +99,21 @@ import com.example.model.UpgradeRequest
 import com.example.model.UpgradeRequestStatus
 import com.example.model.UserProfile
 import com.example.ui.components.DashboardModuleCard
+import com.example.ui.components.DiamondWalletPill
 import com.example.ui.components.ErrorBannerCard
 import com.example.ui.components.Futuristic3DTiltCard
 import com.example.ui.components.FuturisticHudBadge
 import com.example.ui.components.LanguageSelectorRow
+import com.example.ui.components.Live3DDiamondIcon
 import com.example.ui.components.Live3DNeuralOrb
 import com.example.ui.components.LiveCyberHorizonBackground
 import com.example.ui.components.LoadingThinkingCard
 import com.example.ui.components.QuotaProgressCard
 import com.example.ui.theme.AmberWarning
-import com.example.ui.theme.CyanAccent
-import com.example.ui.theme.DeepPurple
-import com.example.ui.theme.ElectricBlue
+import com.example.ui.theme.AuroraCyan
+import com.example.ui.theme.AuroraJade
+import com.example.ui.theme.CelestialAzure
+import com.example.ui.theme.DiamondGoldBright
 import com.example.ui.theme.EmeraldSuccess
 
 data class DashboardTile(
@@ -103,7 +122,8 @@ data class DashboardTile(
     val icon: ImageVector,
     val color: Color,
     val tag: String,
-    val route: String
+    val route: String,
+    val diamondCost: Long? = null
 )
 
 object AppRoutes {
@@ -126,6 +146,7 @@ object AppRoutes {
     const val SUBSCRIPTION = "subscription"
     const val ADMIN = "admin"
     const val FUTURISTIC_LAB = "futuristic_lab"
+    const val ABOUT_PRIVACY = "about_privacy"
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -146,11 +167,16 @@ fun DashboardScreen(
     onDismissDecisionBanner: (String) -> Unit,
     onGenerateDailyBriefing: () -> Unit,
     onQuickChatPrompt: (String) -> Unit,
+    onClaim72hBonus: () -> Unit,
+    onRedeemCoupon: (String) -> Unit,
+    onClaimShareReward: () -> Unit,
     onNavigate: (String) -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val context = LocalContext.current
     val displayName = profile?.displayName?.ifBlank { "Friend" } ?: "Friend"
     val tier = PlanTier.fromRaw(profile?.planTier)
+    val diamondBalance = profile?.diamondBalance ?: tier.defaultDiamonds
     val limit = when (tier) {
         PlanTier.FREE -> planSettings.freeDailyLimit
         PlanTier.PRO -> planSettings.proDailyLimit
@@ -161,6 +187,19 @@ fun DashboardScreen(
     val activeRemindersCount = reminders.count { !it.completed }
 
     var searchQuery by remember { mutableStateOf("") }
+    var couponCodeInput by remember { mutableStateOf("") }
+
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { _ ->
+        onClaim72hBonus()
+    }
+
+    val shareLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { _ ->
+        onClaimShareReward()
+    }
 
     val quickPrompts = listOf(
         "Study Plan" to "Help me create a focused 3-hour study timetable for today with short breaks.",
@@ -170,20 +209,21 @@ fun DashboardScreen(
     )
 
     val allTiles = listOf(
-        DashboardTile(strings.featAiAssistant, strings.featAiAssistantSub, Icons.Rounded.AutoAwesome, DeepPurple, "tile_ai_chat", AppRoutes.CHAT),
-        DashboardTile("Pro AI Lab", "6 Smart Tools • Decisions, Tasks, Pitch, Contracts, Budget & Ideas", Icons.Rounded.Bolt, Color(0xFF7C3AED), "tile_futuristic_lab", AppRoutes.FUTURISTIC_LAB),
-        DashboardTile(strings.featQuizArena, strings.featQuizArenaSub, Icons.Rounded.Quiz, CyanAccent, "tile_quiz_arena", AppRoutes.QUIZ_ARENA),
-        DashboardTile(strings.featCodeCopilot, strings.featCodeCopilotSub, Icons.Rounded.Code, ElectricBlue, "tile_code_copilot", AppRoutes.CODE_COPILOT),
-        DashboardTile(strings.featDocAnalyzer, strings.featDocAnalyzerSub, Icons.Rounded.Description, ElectricBlue, "tile_doc_analyzer", AppRoutes.DOCUMENT_ANALYZER),
-        DashboardTile(strings.featPdfTools, strings.featPdfToolsSub, Icons.Rounded.PictureAsPdf, Color(0xFFDC2626), "tile_pdf_tools", AppRoutes.PDF_TOOLS),
-        DashboardTile(strings.featImageAnalyzer, strings.featImageAnalyzerSub, Icons.Rounded.ImageSearch, CyanAccent, "tile_image_analyzer", AppRoutes.IMAGE_ANALYZER),
-        DashboardTile(strings.featWritingStudio, strings.featWritingStudioSub, Icons.Rounded.EditNote, Color(0xFF7C3AED), "tile_writing_studio", AppRoutes.WRITING_STUDIO),
-        DashboardTile(strings.featTranslator, strings.featTranslatorSub, Icons.Rounded.Translate, EmeraldSuccess, "tile_translator", AppRoutes.TRANSLATOR),
-        DashboardTile(strings.featVoiceAssistant, strings.featVoiceAssistantSub, Icons.Rounded.Mic, Color(0xFF0284C7), "tile_voice_assistant", AppRoutes.VOICE_ASSISTANT),
+        DashboardTile(strings.featAiAssistant, strings.featAiAssistantSub, Icons.Rounded.AutoAwesome, AuroraJade, "tile_ai_chat", AppRoutes.CHAT, AiFeatureKey.CHAT.diamondCost),
+        DashboardTile("Pro AI Lab", "6 Smart Tools • Decisions, Tasks, Pitch, Contracts, Budget & Ideas", Icons.Rounded.Bolt, DiamondGoldBright, "tile_futuristic_lab", AppRoutes.FUTURISTIC_LAB, AiFeatureKey.FUTURISTIC.diamondCost),
+        DashboardTile(strings.featQuizArena, strings.featQuizArenaSub, Icons.Rounded.Quiz, AuroraCyan, "tile_quiz_arena", AppRoutes.QUIZ_ARENA, AiFeatureKey.QUIZ.diamondCost),
+        DashboardTile(strings.featCodeCopilot, strings.featCodeCopilotSub, Icons.Rounded.Code, CelestialAzure, "tile_code_copilot", AppRoutes.CODE_COPILOT, AiFeatureKey.CODE.diamondCost),
+        DashboardTile(strings.featDocAnalyzer, strings.featDocAnalyzerSub, Icons.Rounded.Description, CelestialAzure, "tile_doc_analyzer", AppRoutes.DOCUMENT_ANALYZER, AiFeatureKey.DOCUMENT.diamondCost),
+        DashboardTile(strings.featPdfTools, strings.featPdfToolsSub, Icons.Rounded.PictureAsPdf, Color(0xFFDC2626), "tile_pdf_tools", AppRoutes.PDF_TOOLS, AiFeatureKey.PDF.diamondCost),
+        DashboardTile(strings.featImageAnalyzer, strings.featImageAnalyzerSub, Icons.Rounded.ImageSearch, AuroraCyan, "tile_image_analyzer", AppRoutes.IMAGE_ANALYZER, AiFeatureKey.IMAGE.diamondCost),
+        DashboardTile(strings.featWritingStudio, strings.featWritingStudioSub, Icons.Rounded.EditNote, AuroraJade, "tile_writing_studio", AppRoutes.WRITING_STUDIO, AiFeatureKey.WRITING.diamondCost),
+        DashboardTile(strings.featTranslator, strings.featTranslatorSub, Icons.Rounded.Translate, EmeraldSuccess, "tile_translator", AppRoutes.TRANSLATOR, AiFeatureKey.TRANSLATOR.diamondCost),
+        DashboardTile(strings.featVoiceAssistant, strings.featVoiceAssistantSub, Icons.Rounded.Mic, CelestialAzure, "tile_voice_assistant", AppRoutes.VOICE_ASSISTANT, AiFeatureKey.VOICE.diamondCost),
         DashboardTile(strings.featDailyPlanner, strings.featDailyPlannerSub, Icons.Rounded.Checklist, AmberWarning, "tile_daily_planner", AppRoutes.DAILY_PLANNER),
         DashboardTile(strings.featSmartReminders, strings.featSmartRemindersSub, Icons.Rounded.Alarm, Color(0xFFEA580C), "tile_smart_reminders", AppRoutes.SMART_REMINDERS),
         DashboardTile(strings.featSavedHistory, strings.featSavedHistorySub, Icons.Rounded.Bookmarks, Color(0xFF0D9488), "tile_saved_history", AppRoutes.LIBRARY),
-        DashboardTile(strings.featProfile, strings.featProfileSub, Icons.Rounded.Person, Color(0xFF64748B), "tile_profile", AppRoutes.PROFILE)
+        DashboardTile(strings.featProfile, strings.featProfileSub, Icons.Rounded.Person, Color(0xFF64748B), "tile_profile", AppRoutes.PROFILE),
+        DashboardTile(strings.featAboutPrivacy, strings.featAboutPrivacySub, Icons.Rounded.Info, AuroraCyan, "tile_about_privacy", AppRoutes.ABOUT_PRIVACY)
     )
 
     val filteredTiles = remember(allTiles, searchQuery) {
@@ -233,19 +273,28 @@ fun DashboardScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            modifier = Modifier
-                                .clickable { onNavigate(AppRoutes.SUBSCRIPTION) }
-                                .testTag("plan_badge_button")
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = tier.displayName,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            DiamondWalletPill(
+                                diamonds = diamondBalance,
+                                onClick = { onNavigate(AppRoutes.SUBSCRIPTION) }
                             )
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                modifier = Modifier
+                                    .clickable { onNavigate(AppRoutes.SUBSCRIPTION) }
+                                    .testTag("plan_badge_button")
+                            ) {
+                                Text(
+                                    text = tier.displayName,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -351,7 +400,7 @@ fun DashboardScreen(
                                     modifier = Modifier
                                         .size(44.dp)
                                         .clip(CircleShape)
-                                        .background(Brush.linearGradient(listOf(DeepPurple, ElectricBlue))),
+                                        .background(Brush.linearGradient(listOf(AuroraJade, CelestialAzure))),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
@@ -388,7 +437,7 @@ fun DashboardScreen(
                 // Live 3D Interactive Hero Banner
                 item {
                     Futuristic3DTiltCard(
-                        accentColor = CyanAccent,
+                        accentColor = AuroraCyan,
                         cornerRadius = 24.dp,
                         onClick = { onNavigate(AppRoutes.CHAT) },
                         modifier = Modifier
@@ -401,9 +450,9 @@ fun DashboardScreen(
                                 .background(
                                     Brush.linearGradient(
                                         listOf(
-                                            Color(0xFF0E132B),
-                                            Color(0xFF1D1B4B),
-                                            Color(0xFF0F2B4C)
+                                            Color(0xFF041C24),
+                                            Color(0xFF07313D),
+                                            Color(0xFF0A4954)
                                         )
                                     )
                                 )
@@ -419,9 +468,9 @@ fun DashboardScreen(
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     FuturisticHudBadge(
-                                        text = "NEXORA 2090 • TAP TO CHAT",
+                                        text = "NEXORA AI • TAP TO CHAT",
                                         icon = Icons.Rounded.AutoAwesome,
-                                        accentColor = CyanAccent
+                                        accentColor = AuroraCyan
                                     )
                                     Text(
                                         text = "Ask Anything, Instantly",
@@ -438,7 +487,7 @@ fun DashboardScreen(
                                     )
                                     Surface(
                                         shape = CircleShape,
-                                        color = CyanAccent.copy(alpha = 0.24f)
+                                        color = AuroraCyan.copy(alpha = 0.24f)
                                     ) {
                                         Text(
                                             text = "Start ${strings.featAiAssistant} →",
@@ -487,8 +536,134 @@ fun DashboardScreen(
                         used = usedToday,
                         limit = limit,
                         planName = tier.displayName,
+                        diamonds = diamondBalance,
                         onUpgradeClick = { onNavigate(AppRoutes.SUBSCRIPTION) }
                     )
+                }
+
+                // 72-Hour Free Diamond Chest + Coupon Redeem + Share & Earn Rewards Hub
+                item {
+                    val lastClaim = profile?.last72hBonusAtMillis ?: 0L
+                    val now = System.currentTimeMillis()
+                    val unlockAt = lastClaim + NexoraEconomy.BONUS_72H_INTERVAL_MS
+                    val isBonusReady = lastClaim == 0L || now >= unlockAt
+                    val remainingMs = (unlockAt - now).coerceAtLeast(0L)
+                    val hoursLeft = remainingMs / 3_600_000L
+                    val minsLeft = (remainingMs % 3_600_000L) / 60_000L
+                    val alreadySharedToday = profile?.lastShareDate == todayDateKey
+
+                    Futuristic3DTiltCard(accentColor = DiamondGoldBright) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Live3DDiamondIcon(
+                                    size = 42.dp,
+                                    primaryColor = AuroraCyan,
+                                    highlightColor = DiamondGoldBright
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "72-Hour Free Diamond Chest",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = if (isBonusReady) {
+                                            "Ready now! Claim +${planSettings.bonus72hDiamonds} free Diamonds (resets every 72 hours)."
+                                        } else {
+                                            "Next free +${planSettings.bonus72hDiamonds} ◆ chest opens in ${hoursLeft}h ${minsLeft}m"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Button(
+                                    onClick = {
+                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                            val granted = ContextCompat.checkSelfPermission(
+                                                context,
+                                                Manifest.permission.POST_NOTIFICATIONS
+                                            ) == PackageManager.PERMISSION_GRANTED
+                                            if (!granted) {
+                                                notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                                return@Button
+                                            }
+                                        }
+                                        onClaim72hBonus()
+                                    },
+                                    enabled = isBonusReady,
+                                    modifier = Modifier.testTag("claim_72h_bonus_button")
+                                ) {
+                                    Icon(Icons.Rounded.CardGiftcard, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(if (isBonusReady) "Claim" else "${hoursLeft}h")
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                OutlinedTextField(
+                                    value = couponCodeInput,
+                                    onValueChange = { couponCodeInput = it.uppercase() },
+                                    label = { Text("Coupon Code") },
+                                    placeholder = { Text("e.g., XYZ50") },
+                                    leadingIcon = { Icon(Icons.Rounded.ConfirmationNumber, contentDescription = null) },
+                                    singleLine = true,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("dashboard_coupon_input")
+                                )
+                                Button(
+                                    onClick = {
+                                        onRedeemCoupon(couponCodeInput)
+                                        couponCodeInput = ""
+                                    },
+                                    enabled = couponCodeInput.trim().length >= 3,
+                                    modifier = Modifier
+                                        .height(52.dp)
+                                        .testTag("dashboard_redeem_coupon_button")
+                                ) {
+                                    Text("Redeem")
+                                }
+                            }
+
+                            OutlinedButton(
+                                onClick = {
+                                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_SUBJECT, "Try Nexora AI!")
+                                        putExtra(
+                                            Intent.EXTRA_TEXT,
+                                            "Meet Nexora AI — smart Urdu, Roman Urdu & English AI assistant for documents, PDFs, quizzes, code & daily planning! Earn Diamonds inside."
+                                        )
+                                    }
+                                    shareLauncher.launch(Intent.createChooser(shareIntent, "Share Nexora AI"))
+                                },
+                                enabled = !alreadySharedToday,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("dashboard_share_earn_button")
+                            ) {
+                                Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    if (alreadySharedToday) "Share Reward Claimed Today ✓"
+                                    else "Share Nexora AI & Earn +${planSettings.shareRewardDiamonds} ◆"
+                                )
+                            }
+                        }
+                    }
                 }
 
                 item {
@@ -639,6 +814,7 @@ fun DashboardScreen(
                                 accentColor = tile.color,
                                 tag = tile.tag,
                                 phaseSeed = (rowIndex * columns + colIndex) * 0.65f,
+                                diamondCost = tile.diamondCost,
                                 onClick = { onNavigate(tile.route) },
                                 modifier = Modifier.weight(1f)
                             )

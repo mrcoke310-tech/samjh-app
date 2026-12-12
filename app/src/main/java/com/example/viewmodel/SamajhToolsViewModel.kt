@@ -5,6 +5,8 @@ import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.QuotaCheckResult
+import com.example.data.QuotaDenialReason
 import com.example.data.SamajhAiRepository
 import com.example.data.SamajhFirestoreRepository
 import com.example.model.AiFeatureKey
@@ -12,6 +14,7 @@ import com.example.model.AiLanguage
 import com.example.model.TaskCategory
 import com.example.model.TaskPriority
 import com.example.model.UiState
+import com.example.utils.AiTextFormatter
 import com.example.utils.DocumentProcessor
 import com.example.utils.LoadedDocumentMedia
 import kotlinx.coroutines.CancellationException
@@ -68,6 +71,15 @@ class SamajhToolsViewModel(
     private val _dailyBriefingState = MutableStateFlow<UiState<String>?>(null)
     val dailyBriefingState: StateFlow<UiState<String>?> = _dailyBriefingState.asStateFlow()
 
+    private fun buildDenialMessage(quota: QuotaCheckResult): String {
+        return when (quota.denialReason) {
+            QuotaDenialReason.INSUFFICIENT_DIAMONDS ->
+                "Not enough Diamonds! This tool needs ${quota.diamondCost} Diamonds, and you have ${quota.remainingDiamonds}. Claim your 72h free bonus, share Nexora AI, redeem a coupon, or upgrade."
+            QuotaDenialReason.DAILY_LIMIT_REACHED, QuotaDenialReason.NONE ->
+                "Daily AI limit reached (${quota.usedToday}/${quota.dailyLimit} on ${quota.planTier.displayName} plan)."
+        }
+    }
+
     fun resetOutput() {
         activeJob?.cancel()
         _toolOutput.value = null
@@ -115,9 +127,7 @@ class SamajhToolsViewModel(
             try {
                 val quota = firestoreRepo.checkAndConsumeAiQuota(feature).getOrThrow()
                 if (!quota.allowed) {
-                    _toolOutput.value = UiState.Error(
-                        "Daily AI limit reached (${quota.usedToday}/${quota.dailyLimit} on ${quota.planTier.displayName} plan)."
-                    )
+                    _toolOutput.value = UiState.Error(buildDenialMessage(quota))
                     return@launch
                 }
                 val buffer = StringBuilder()
@@ -149,11 +159,9 @@ class SamajhToolsViewModel(
         activeJob = viewModelScope.launch {
             _toolOutput.value = UiState.Loading
             try {
-                val quota = firestoreRepo.checkAndConsumeAiQuota(AiFeatureKey.WRITING).getOrThrow()
+                val quota = firestoreRepo.checkAndConsumeAiQuota(AiFeatureKey.CODE).getOrThrow()
                 if (!quota.allowed) {
-                    _toolOutput.value = UiState.Error(
-                        "Daily AI limit reached (${quota.usedToday}/${quota.dailyLimit} on ${quota.planTier.displayName} plan)."
-                    )
+                    _toolOutput.value = UiState.Error(buildDenialMessage(quota))
                     return@launch
                 }
                 val buffer = StringBuilder()
@@ -186,11 +194,9 @@ class SamajhToolsViewModel(
         activeJob = viewModelScope.launch {
             _quizState.value = UiState.Loading
             try {
-                val quota = firestoreRepo.checkAndConsumeAiQuota(AiFeatureKey.WRITING).getOrThrow()
+                val quota = firestoreRepo.checkAndConsumeAiQuota(AiFeatureKey.QUIZ).getOrThrow()
                 if (!quota.allowed) {
-                    _quizState.value = UiState.Error(
-                        "Daily AI limit reached (${quota.usedToday}/${quota.dailyLimit} on ${quota.planTier.displayName} plan)."
-                    )
+                    _quizState.value = UiState.Error(buildDenialMessage(quota))
                     return@launch
                 }
                 val jsonString = aiRepo.generateInteractiveQuizJson(
@@ -200,19 +206,21 @@ class SamajhToolsViewModel(
                     aiLanguage = aiLanguage
                 )
                 val obj = JSONObject(jsonString)
-                val quizTitle = obj.optString("quizTitle", cleanTopic).ifBlank { cleanTopic }
+                val quizTitle = AiTextFormatter.cleanResponse(
+                    obj.optString("quizTitle", cleanTopic).ifBlank { cleanTopic }
+                )
                 val qArr = obj.getJSONArray("questions")
                 val parsedQuestions = buildList {
                     for (i in 0 until qArr.length()) {
                         val item = qArr.getJSONObject(i)
-                        val qText = item.optString("question").trim()
+                        val qText = AiTextFormatter.cleanResponse(item.optString("question"))
                         val optArr = item.optJSONArray("options") ?: JSONArray()
                         val options = (0 until optArr.length())
-                            .map { idx -> optArr.optString(idx).trim() }
+                            .map { idx -> AiTextFormatter.cleanResponse(optArr.optString(idx)) }
                             .filter { it.isNotEmpty() }
                         val correctIdx = item.optInt("correctIndex", 0)
                             .coerceIn(0, (options.size - 1).coerceAtLeast(0))
-                        val explanation = item.optString("explanation").trim()
+                        val explanation = AiTextFormatter.cleanResponse(item.optString("explanation"))
                         if (qText.isNotEmpty() && options.size >= 2) {
                             add(
                                 QuizQuestion(
@@ -256,9 +264,7 @@ class SamajhToolsViewModel(
             try {
                 val quota = firestoreRepo.checkAndConsumeAiQuota(feature).getOrThrow()
                 if (!quota.allowed) {
-                    _toolOutput.value = UiState.Error(
-                        "Daily AI limit reached (${quota.usedToday}/${quota.dailyLimit} on ${quota.planTier.displayName} plan)."
-                    )
+                    _toolOutput.value = UiState.Error(buildDenialMessage(quota))
                     return@launch
                 }
                 val buffer = StringBuilder()
@@ -292,9 +298,7 @@ class SamajhToolsViewModel(
             try {
                 val quota = firestoreRepo.checkAndConsumeAiQuota(AiFeatureKey.VOICE).getOrThrow()
                 if (!quota.allowed) {
-                    _voiceStatus.value = UiState.Error(
-                        "Daily AI limit reached (${quota.usedToday}/${quota.dailyLimit} on ${quota.planTier.displayName} plan)."
-                    )
+                    _voiceStatus.value = UiState.Error(buildDenialMessage(quota))
                     return@launch
                 }
                 val currentHistory = _voiceHistory.value
@@ -326,9 +330,7 @@ class SamajhToolsViewModel(
             try {
                 val quota = firestoreRepo.checkAndConsumeAiQuota(AiFeatureKey.CHAT).getOrThrow()
                 if (!quota.allowed) {
-                    _dailyBriefingState.value = UiState.Error(
-                        "Daily AI limit reached (${quota.usedToday}/${quota.dailyLimit})."
-                    )
+                    _dailyBriefingState.value = UiState.Error(buildDenialMessage(quota))
                     return@launch
                 }
                 val text = aiRepo.generateDailyBriefing(pendingTasks, upcomingReminders, aiLanguage)
@@ -353,9 +355,7 @@ class SamajhToolsViewModel(
             try {
                 val quota = firestoreRepo.checkAndConsumeAiQuota(AiFeatureKey.FUTURISTIC).getOrThrow()
                 if (!quota.allowed) {
-                    _toolOutput.value = UiState.Error(
-                        "Daily AI limit reached (${quota.usedToday}/${quota.dailyLimit} on ${quota.planTier.displayName} plan)."
-                    )
+                    _toolOutput.value = UiState.Error(buildDenialMessage(quota))
                     return@launch
                 }
                 val buffer = StringBuilder()
@@ -371,7 +371,7 @@ class SamajhToolsViewModel(
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Futuristic tool error", e)
-                _toolOutput.value = UiState.Error(e.localizedMessage ?: "Futuristic tool failed. Please retry.")
+                _toolOutput.value = UiState.Error(e.localizedMessage ?: "Pro AI Lab failed. Please retry.")
             }
         }
     }
@@ -389,9 +389,7 @@ class SamajhToolsViewModel(
             try {
                 val quota = firestoreRepo.checkAndConsumeAiQuota(AiFeatureKey.FUTURISTIC).getOrThrow()
                 if (!quota.allowed) {
-                    _toolOutput.value = UiState.Error(
-                        "Daily AI limit reached (${quota.usedToday}/${quota.dailyLimit})."
-                    )
+                    _toolOutput.value = UiState.Error(buildDenialMessage(quota))
                     return@launch
                 }
                 val raw = aiRepo.generateStructuredWorkflow(cleanGoal, aiLanguage).trim()
@@ -403,15 +401,15 @@ class SamajhToolsViewModel(
                 var savedCount = 0
                 for (i in 0 until arr.length()) {
                     val obj = arr.getJSONObject(i)
-                    val title = obj.optString("title").trim().take(140)
+                    val title = AiTextFormatter.cleanResponse(obj.optString("title").trim().take(140))
                     if (title.isEmpty()) continue
-                    val notes = obj.optString("notes").trim().take(1000)
+                    val notes = AiTextFormatter.cleanResponse(obj.optString("notes").trim().take(1000))
                     val cat = TaskCategory.fromRaw(obj.optString("category"))
                     val pri = TaskPriority.fromRaw(obj.optString("priority"))
                     val res = firestoreRepo.addTask(title, notes, cat, pri, todayDateKey)
                     if (res.isSuccess) {
                         savedCount++
-                        createdSummary.append("• [${pri.label} / ${cat.label}] $title\n")
+                        createdSummary.append("- [${pri.label} / ${cat.label}] $title\n")
                         if (notes.isNotBlank()) createdSummary.append("  $notes\n")
                     }
                 }

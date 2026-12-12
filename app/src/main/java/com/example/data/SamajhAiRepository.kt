@@ -3,6 +3,7 @@ package com.example.data
 import android.graphics.Bitmap
 import android.util.Log
 import com.example.model.AiLanguage
+import com.example.utils.AiTextFormatter
 import com.google.firebase.Firebase
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
@@ -107,7 +108,7 @@ class SamajhAiRepository {
         You are Nexora AI ("Next-Gen Intelligence. Effortless Clarity."), a futuristic, empathetic, and practical everyday AI workspace for students, developers, professionals, freelancers, and business owners.
         Language requirement: ${aiLanguage.promptInstruction}
         Accuracy & Honesty: Never fabricate facts, dates, amounts, or text that is not visible or stated. If something in a document or image is blurry, incomplete, or uncertain, clearly state that it is unclear.
-        Formatting: Use clean headings, bullet points, and clear practical steps where appropriate.
+        Formatting: Write super clean plain text with short section headings and the bullet dot (•). NEVER use raw Markdown characters like *, **, ###, ^, ~~, _, or backtick clutter in answers.
         ${if (domainHint.isNotBlank()) "Task context: $domainHint" else ""}
     """.trimIndent()
 
@@ -130,7 +131,7 @@ class SamajhAiRepository {
                 val delta = chunk.text
                 if (!delta.isNullOrEmpty()) {
                     buffer.append(delta)
-                    emit(buffer.toString())
+                    emit(AiTextFormatter.cleanResponse(buffer.toString()))
                 }
             }
             buffer.toString()
@@ -152,7 +153,7 @@ class SamajhAiRepository {
                 val delta = chunk.text
                 if (!delta.isNullOrEmpty()) {
                     buffer.append(delta)
-                    emit(buffer.toString())
+                    emit(AiTextFormatter.cleanResponse(buffer.toString()))
                 }
             }
             buffer.toString()
@@ -181,7 +182,7 @@ class SamajhAiRepository {
                 val delta = chunk.text
                 if (!delta.isNullOrEmpty()) {
                     buffer.append(delta)
-                    emit(buffer.toString())
+                    emit(AiTextFormatter.cleanResponse(buffer.toString()))
                 }
             }
             buffer.toString()
@@ -207,7 +208,7 @@ class SamajhAiRepository {
             val chat = model.startChat(history = chatHistory)
             chat.sendMessage(spokenText)
         }
-        return response.text?.takeIf { it.isNotBlank() }
+        return response.text?.takeIf { it.isNotBlank() }?.let { AiTextFormatter.cleanResponse(it) }
             ?: throw IllegalStateException("Voice assistant received an empty response.")
     }
 
@@ -225,7 +226,7 @@ class SamajhAiRepository {
                 val delta = chunk.text
                 if (!delta.isNullOrEmpty()) {
                     buffer.append(delta)
-                    emit(buffer.toString())
+                    emit(AiTextFormatter.cleanResponse(buffer.toString()))
                 }
             }
             buffer.toString()
@@ -262,7 +263,7 @@ class SamajhAiRepository {
                 val delta = chunk.text
                 if (!delta.isNullOrEmpty()) {
                     buffer.append(delta)
-                    emit(buffer.toString())
+                    emit(AiTextFormatter.cleanResponse(buffer.toString(), preserveCodeBlocks = true))
                 }
             }
             buffer.toString()
@@ -355,7 +356,7 @@ class SamajhAiRepository {
         val response = runWithFallback(systemPrompt) { model ->
             model.generateContent(prompt)
         }
-        return response.text?.takeIf { it.isNotBlank() }
+        return response.text?.takeIf { it.isNotBlank() }?.let { AiTextFormatter.cleanResponse(it) }
             ?: throw IllegalStateException("Unable to build daily briefing right now.")
     }
 

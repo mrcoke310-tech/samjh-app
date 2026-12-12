@@ -29,6 +29,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import android.content.Intent
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
@@ -36,14 +37,17 @@ import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ConfirmationNumber
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Feedback
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -96,6 +100,7 @@ import com.example.model.UpgradeRequestStatus
 import com.example.model.UsageRecord
 import com.example.model.UserProfile
 import com.example.ui.components.ConfirmDangerDialog
+import com.example.ui.components.DiamondWalletPill
 import com.example.ui.components.ErrorBannerCard
 import com.example.ui.components.Futuristic3DTiltCard
 import com.example.ui.components.FuturisticHudBadge
@@ -105,9 +110,10 @@ import com.example.ui.components.LiveCyberHorizonBackground
 import com.example.ui.components.QuotaProgressCard
 import com.example.ui.components.SamajhSubTopBar
 import com.example.ui.theme.AmberWarning
-import com.example.ui.theme.CyanAccent
-import com.example.ui.theme.DeepPurple
-import com.example.ui.theme.ElectricBlue
+import com.example.ui.theme.AuroraCyan
+import com.example.ui.theme.AuroraJade
+import com.example.ui.theme.CelestialAzure
+import com.example.ui.theme.DiamondGoldBright
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.ThemePreference
 import com.example.utils.DocumentProcessor
@@ -129,12 +135,17 @@ fun ProfileScreen(
     onSelectAiLanguage: (AiLanguage) -> Unit,
     onSelectTheme: (ThemePreference) -> Unit,
     onSubmitFeedback: (FeedbackCategory, String, Int) -> Unit,
+    onRedeemCoupon: (String) -> Unit,
+    onClaimShareReward: () -> Unit,
     onNavigate: (String) -> Unit,
     onSignOut: () -> Unit,
     onDeleteAccount: () -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val context = LocalContext.current
     val tier = PlanTier.fromRaw(profile?.planTier)
+    val diamondBalance = profile?.diamondBalance ?: tier.defaultDiamonds
+    val alreadySharedToday = profile?.lastShareDate == todayDateKey
     val dailyLimit = when (tier) {
         PlanTier.FREE -> planSettings.freeDailyLimit
         PlanTier.PRO -> planSettings.proDailyLimit
@@ -145,6 +156,13 @@ fun ProfileScreen(
     var showEditNameDialog by remember { mutableStateOf(false) }
     var showFeedbackDialog by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var couponInput by remember { mutableStateOf("") }
+
+    val shareLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { _ ->
+        onClaimShareReward()
+    }
 
     LiveCyberHorizonBackground(modifier = Modifier.fillMaxSize()) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -159,17 +177,17 @@ fun ProfileScreen(
             ) {
                 item {
                     Hologram3DHeaderBanner(
-                        badge = "2090 PROFILE HUB",
+                        badge = "NEXORA PROFILE HUB",
                         title = "Your Profile & Preferences",
                         subtitle = "Change language, dark mode, check your daily limit, or manage your plan.",
-                        accentColor = ElectricBlue,
+                        accentColor = CelestialAzure,
                         steps = listOf("Pick language & theme", "Check daily usage", "Open Vault or Upgrade"),
                         orbSize = 60.dp
                     )
                 }
 
                 item {
-                    Futuristic3DTiltCard(accentColor = ElectricBlue) {
+                    Futuristic3DTiltCard(accentColor = CelestialAzure) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -191,7 +209,7 @@ fun ProfileScreen(
                                     modifier = Modifier
                                         .size(60.dp)
                                         .clip(CircleShape)
-                                        .background(Brush.linearGradient(listOf(DeepPurple, ElectricBlue))),
+                                        .background(Brush.linearGradient(listOf(AuroraJade, CelestialAzure))),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
@@ -219,13 +237,22 @@ fun ProfileScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "${tier.displayName} Plan • ${profile?.totalAiCount ?: 0L} Total AI Requests",
+                                    text = "${tier.displayName} Plan • ◆ $diamondBalance • ${profile?.totalAiCount ?: 0L} AI Requests",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.secondary
                                 )
                             }
-                            IconButton(onClick = { showEditNameDialog = true }) {
-                                Icon(Icons.Rounded.Edit, contentDescription = "Edit display name")
+                            Column(
+                                horizontalAlignment = Alignment.End,
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                DiamondWalletPill(
+                                    diamonds = diamondBalance,
+                                    onClick = { onNavigate(AppRoutes.SUBSCRIPTION) }
+                                )
+                                IconButton(onClick = { showEditNameDialog = true }) {
+                                    Icon(Icons.Rounded.Edit, contentDescription = "Edit display name")
+                                }
                             }
                         }
                     }
@@ -236,8 +263,79 @@ fun ProfileScreen(
                         used = usedToday,
                         limit = dailyLimit,
                         planName = tier.displayName,
+                        diamonds = diamondBalance,
                         onUpgradeClick = { onNavigate(AppRoutes.SUBSCRIPTION) }
                     )
+                }
+
+                item {
+                    Futuristic3DTiltCard(accentColor = DiamondGoldBright) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = "Redeem Coupon & Earn Diamonds",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                OutlinedTextField(
+                                    value = couponInput,
+                                    onValueChange = { couponInput = it.uppercase() },
+                                    label = { Text("Coupon Code") },
+                                    placeholder = { Text("e.g., XYZ50") },
+                                    leadingIcon = { Icon(Icons.Rounded.ConfirmationNumber, contentDescription = null) },
+                                    singleLine = true,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("profile_coupon_input")
+                                )
+                                Button(
+                                    onClick = {
+                                        onRedeemCoupon(couponInput)
+                                        couponInput = ""
+                                    },
+                                    enabled = couponInput.trim().length >= 3,
+                                    modifier = Modifier
+                                        .height(52.dp)
+                                        .testTag("profile_redeem_coupon_button")
+                                ) {
+                                    Text("Redeem")
+                                }
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_SUBJECT, "Try Nexora AI!")
+                                        putExtra(
+                                            Intent.EXTRA_TEXT,
+                                            "Meet Nexora AI — smart Urdu, Roman Urdu & English AI assistant for documents, PDFs, quizzes, code & daily planning! Earn Diamonds inside."
+                                        )
+                                    }
+                                    shareLauncher.launch(Intent.createChooser(shareIntent, "Share Nexora AI"))
+                                },
+                                enabled = !alreadySharedToday,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("profile_share_earn_button")
+                            ) {
+                                Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    if (alreadySharedToday) "Share Reward Claimed Today ✓"
+                                    else "Share App & Earn +${planSettings.shareRewardDiamonds} ◆"
+                                )
+                            }
+                        }
+                    }
                 }
 
                 if (usageRecords.isNotEmpty()) {
@@ -276,7 +374,7 @@ fun ProfileScreen(
                 }
 
                 item {
-                    Futuristic3DTiltCard(accentColor = CyanAccent) {
+                    Futuristic3DTiltCard(accentColor = AuroraCyan) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -345,6 +443,17 @@ fun ProfileScreen(
                             Icon(Icons.Rounded.Feedback, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
                             Text("Send Feedback")
+                        }
+
+                        OutlinedButton(
+                            onClick = { onNavigate(AppRoutes.ABOUT_PRIVACY) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("profile_about_privacy_button")
+                        ) {
+                            Icon(Icons.Rounded.Info, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(strings.featAboutPrivacy)
                         }
 
                         if (isAdmin) {
@@ -531,6 +640,7 @@ fun SubscriptionScreen(
     val scope = rememberCoroutineScope()
 
     val currentTier = PlanTier.fromRaw(profile?.planTier)
+    val diamondBalance = profile?.diamondBalance ?: currentTier.defaultDiamonds
     val usedToday = if (profile?.dailyResetDate == todayDateKey) profile.dailyAiCount else 0L
     val currentLimit = when (currentTier) {
         PlanTier.FREE -> planSettings.freeDailyLimit
@@ -553,17 +663,19 @@ fun SubscriptionScreen(
             PlanTier.FREE,
             planSettings.freeDailyLimit to "Free",
             listOf(
+                "◆ ${planSettings.freeMonthlyDiamonds} Starter Diamonds + +${planSettings.bonus72hDiamonds} ◆ every 72h & +${planSettings.shareRewardDiamonds} ◆ daily share",
                 "${planSettings.freeDailyLimit} AI requests every day",
-                "Core tools: Neural Chat, Doc/PDF/Vision Analyzer, Quiz Arena, Code Copilot, Translator, Voice & Planner",
-                "Up to ${planSettings.maxFileSizeMb}MB document & PDF uploads + Private Cloud Library"
+                "Core tools: Neural Chat (◆ 2), Translator (◆ 2), Voice (◆ 3), Writing (◆ 4), Quiz & Code (◆ 5), Vision (◆ 6), Doc (◆ 7), PDF (◆ 8)",
+                "Up to ${planSettings.maxFileSizeMb}MB uploads + Private Cloud Library"
             )
         ),
         Triple(
             PlanTier.PRO,
             planSettings.proDailyLimit to "PKR ${planSettings.proPricePkr} / mo",
             listOf(
+                "◆ ${planSettings.proPackageDiamonds} Package Diamonds credited upon activation",
                 "${planSettings.proDailyLimit} AI requests every day",
-                "Unlocks Futuristic AI Lab (6 engines: Decision Brain, Workflow Architect, Pitch Simulator & more)",
+                "Unlocks Pro AI Lab (◆ 10 per run: 6 engines — Decision Brain, Workflow Architect, Pitch Simulator & more)",
                 "Priority multimodal PDF, Document & Code generation"
             )
         ),
@@ -571,8 +683,9 @@ fun SubscriptionScreen(
             PlanTier.PREMIUM,
             planSettings.premiumDailyLimit to "PKR ${planSettings.premiumPricePkr} / mo",
             listOf(
+                "◆ ${planSettings.premiumPackageDiamonds} Package Diamonds credited upon activation",
                 "${planSettings.premiumDailyLimit} AI requests every day (Maximum capacity)",
-                "Full Futuristic AI Lab + Forensic Contract & Receipt Risk Scanner",
+                "Full Pro AI Lab + Forensic Contract & Receipt Risk Scanner",
                 "Maximum priority across all Nexora AI engines"
             )
         )
@@ -602,10 +715,10 @@ fun SubscriptionScreen(
             ) {
                 item {
                     Hologram3DHeaderBanner(
-                        badge = "2090 JAZZCASH UPGRADE",
+                        badge = "JAZZCASH PLAN UPGRADE",
                         title = "Simple JazzCash Upgrade",
                         subtitle = "Send payment to the Admin JazzCash number and upload your receipt screenshot.",
-                        accentColor = CyanAccent,
+                        accentColor = AuroraCyan,
                         steps = listOf("Copy number", "Send payment", "Upload receipt"),
                         orbSize = 64.dp
                     )
@@ -668,17 +781,35 @@ fun SubscriptionScreen(
                 }
 
                 item {
-                    QuotaProgressCard(
-                        used = usedToday,
-                        limit = currentLimit,
-                        planName = currentTier.displayName,
-                        onUpgradeClick = {}
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Current Wallet & Usage",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            DiamondWalletPill(
+                                diamonds = diamondBalance,
+                                onClick = {}
+                            )
+                        }
+                        QuotaProgressCard(
+                            used = usedToday,
+                            limit = currentLimit,
+                            planName = currentTier.displayName,
+                            diamonds = diamondBalance,
+                            onUpgradeClick = {}
+                        )
+                    }
                 }
 
                 // Minimal JazzCash-only instruction & Admin JazzCash Number card
                 item {
-                    Futuristic3DTiltCard(accentColor = CyanAccent) {
+                    Futuristic3DTiltCard(accentColor = AuroraCyan) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -688,7 +819,7 @@ fun SubscriptionScreen(
                             FuturisticHudBadge(
                                 text = "ADMIN JAZZCASH",
                                 icon = Icons.Rounded.AccountBalanceWallet,
-                                accentColor = CyanAccent
+                                accentColor = AuroraCyan
                             )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -723,7 +854,7 @@ fun SubscriptionScreen(
                     val (limit, priceText) = limitAndPrice
                     val isCurrent = tier == currentTier
                     Futuristic3DTiltCard(
-                        accentColor = if (isCurrent) EmeraldSuccess else DeepPurple
+                        accentColor = if (isCurrent) EmeraldSuccess else AuroraJade
                     ) {
                         Column(
                             modifier = Modifier

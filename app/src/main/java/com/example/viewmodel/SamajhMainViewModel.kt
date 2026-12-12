@@ -3,6 +3,7 @@ package com.example.viewmodel
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.QuotaDenialReason
 import com.example.data.SamajhAiRepository
 import com.example.data.SamajhFirestoreRepository
 import com.example.data.UserPreferencesStore
@@ -12,10 +13,12 @@ import com.example.model.AiLanguage
 import com.example.model.Announcement
 import com.example.model.ChatMessage
 import com.example.model.Conversation
+import com.example.model.CouponCode
 import com.example.model.FeedbackCategory
 import com.example.model.FeedbackStatus
 import com.example.model.LibraryItem
 import com.example.model.LibraryItemType
+import com.example.model.NexoraEconomy
 import com.example.model.PaymentMethod
 import com.example.model.PlanSettings
 import com.example.model.PlanTier
@@ -259,8 +262,54 @@ class SamajhMainViewModel(
                 }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), UiState.Loading)
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val adminCouponsState: StateFlow<UiState<List<CouponCode>>> =
+        isAdmin.flatMapLatest { admin ->
+            if (!admin) flowOf(UiState.Success(emptyList()))
+            else firestoreRepo.observeCouponsForAdmin(currentUserId)
+                .map<List<CouponCode>, UiState<List<CouponCode>>> { UiState.Success(it) }
+                .catch { e ->
+                    if (e is CancellationException) throw e
+                    emit(UiState.Error(e.message ?: "Admin access required"))
+                }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), UiState.Loading)
+
     fun notifyUser(message: String) {
         _snackbarEvents.tryEmit(message)
+    }
+
+    fun claim72hFreeBonus(onClaimedAt: (Long) -> Unit = {}) {
+        viewModelScope.launch {
+            val res = firestoreRepo.claim72hFreeBonus()
+            res.onSuccess { reward ->
+                onClaimedAt(System.currentTimeMillis())
+                _snackbarEvents.tryEmit("+$reward Free Diamonds claimed! Next chest unlocks in 72 hours.")
+            }.onFailure { err ->
+                _snackbarEvents.tryEmit(err.message ?: "Could not claim 72-hour Diamond bonus.")
+            }
+        }
+    }
+
+    fun claimAppShareReward() {
+        viewModelScope.launch {
+            val res = firestoreRepo.claimAppShareReward()
+            res.onSuccess { reward ->
+                _snackbarEvents.tryEmit("+$reward Diamonds added for sharing Nexora AI!")
+            }.onFailure { err ->
+                _snackbarEvents.tryEmit(err.message ?: "Share reward not available right now.")
+            }
+        }
+    }
+
+    fun redeemCouponCode(code: String) {
+        viewModelScope.launch {
+            val res = firestoreRepo.redeemCouponCode(code)
+            res.onSuccess { reward ->
+                _snackbarEvents.tryEmit("Coupon redeemed! +$reward Diamonds added to your wallet.")
+            }.onFailure { err ->
+                _snackbarEvents.tryEmit(err.message ?: "Invalid or already used coupon code.")
+            }
+        }
     }
 
     // --- PREFERENCES ---
@@ -331,9 +380,15 @@ class SamajhMainViewModel(
             try {
                 val quota = firestoreRepo.checkAndConsumeAiQuota(AiFeatureKey.CHAT).getOrThrow()
                 if (!quota.allowed) {
+                    val denialMsg = when (quota.denialReason) {
+                        QuotaDenialReason.INSUFFICIENT_DIAMONDS ->
+                            "Not enough Diamonds! AI Chat needs ${quota.diamondCost} Diamonds, and you have ${quota.remainingDiamonds}. Claim your 72h free chest, share the app, redeem a coupon, or upgrade."
+                        QuotaDenialReason.DAILY_LIMIT_REACHED, QuotaDenialReason.NONE ->
+                            "Daily AI quota reached (${quota.usedToday}/${quota.dailyLimit} on ${quota.planTier.displayName} plan). Upgrade or wait for tomorrow's reset."
+                    }
                     _chatState.value = _chatState.value.copy(
                         isGenerating = false,
-                        errorMessage = "Daily AI quota reached (${quota.usedToday}/${quota.dailyLimit} on ${quota.planTier.displayName} plan). Upgrade or wait for tomorrow's reset."
+                        errorMessage = denialMsg
                     )
                     return@launch
                 }
@@ -694,6 +749,46 @@ class SamajhMainViewModel(
         }
     }
 
+    fun adminAdjustUserDiamonds(targetUserId: String, delta: Long) {
+        viewModelScope.launch {
+            val res = firestoreRepo.adminAdjustUserDiamonds(targetUserId, delta)
+            res.onSuccess { updated ->
+                val sign = if (delta >= 0) "+$delta" else "$delta"
+                _snackbarEvents.tryEmit("Updated Diamonds ($sign) -> Balance: $updated")
+            }.onFailure { err ->
+                _snackbarEvents.tryEmit(err.message ?: "Diamond adjustment failed")
+            }
+        }
+    }
+
+    fun adminCreateCoupon(code: String, diamondReward: Long, maxUses: Long) {
+        viewModelScope.launch {
+            val res = firestoreRepo.createCouponByAdmin(code, diamondReward, maxUses)
+            _snackbarEvents.tryEmit(
+                if (res.isSuccess) "Coupon ${code.trim().uppercase()} created!"
+                else res.exceptionOrNull()?.message ?: "Could not create coupon"
+            )
+        }
+    }
+
+    fun adminToggleCoupon(coupon: CouponCode) {
+        viewModelScope.launch {
+            val res = firestoreRepo.toggleCouponActiveByAdmin(coupon.code.ifBlank { coupon.id }, !coupon.active)
+            if (res.isFailure) {
+                _snackbarEvents.tryEmit(res.exceptionOrNull()?.message ?: "Failed to update coupon")
+            }
+        }
+    }
+
+    fun adminDeleteCoupon(codeId: String) {
+        viewModelScope.launch {
+            val res = firestoreRepo.deleteCouponByAdmin(codeId)
+            _snackbarEvents.tryEmit(
+                if (res.isSuccess) "Coupon deleted" else res.exceptionOrNull()?.message ?: "Delete failed"
+            )
+        }
+    }
+
     fun adminUpdatePlanSettings(
         free: Long,
         pro: Long,
@@ -705,7 +800,12 @@ class SamajhMainViewModel(
         easypaisaTitle: String = "",
         jazzcashNumber: String = "",
         jazzcashTitle: String = "",
-        cardCheckoutUrl: String = ""
+        cardCheckoutUrl: String = "",
+        freeMonthlyDiamonds: Long = NexoraEconomy.DEFAULT_FREE_DIAMONDS,
+        proPackageDiamonds: Long = NexoraEconomy.DEFAULT_PRO_DIAMONDS,
+        premiumPackageDiamonds: Long = NexoraEconomy.DEFAULT_PREMIUM_DIAMONDS,
+        bonus72hDiamonds: Long = NexoraEconomy.DEFAULT_BONUS_72H_DIAMONDS,
+        shareRewardDiamonds: Long = NexoraEconomy.DEFAULT_SHARE_DIAMONDS
     ) {
         viewModelScope.launch {
             val res = firestoreRepo.updatePlanSettings(
@@ -719,10 +819,15 @@ class SamajhMainViewModel(
                 easypaisaTitle = easypaisaTitle,
                 jazzcashNumber = jazzcashNumber,
                 jazzcashTitle = jazzcashTitle,
-                cardCheckoutUrl = cardCheckoutUrl
+                cardCheckoutUrl = cardCheckoutUrl,
+                freeMonthlyDiamonds = freeMonthlyDiamonds,
+                proPackageDiamonds = proPackageDiamonds,
+                premiumPackageDiamonds = premiumPackageDiamonds,
+                bonus72hDiamonds = bonus72hDiamonds,
+                shareRewardDiamonds = shareRewardDiamonds
             )
             _snackbarEvents.tryEmit(
-                if (res.isSuccess) "Plan quotas & payment config saved" else res.exceptionOrNull()?.message ?: "Save failed"
+                if (res.isSuccess) "Plan quotas, Diamonds & payment config saved" else res.exceptionOrNull()?.message ?: "Save failed"
             )
         }
     }

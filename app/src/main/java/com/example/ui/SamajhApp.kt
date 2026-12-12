@@ -71,6 +71,8 @@ import com.example.model.AiLanguage
 import com.example.model.LibraryItemType
 import com.example.model.UiLanguage
 import com.example.model.UiState
+import com.example.notifications.ReminderScheduler
+import com.example.ui.screens.AboutPrivacyScreen
 import com.example.ui.screens.AdminDashboardScreen
 import com.example.ui.screens.AiChatScreen
 import com.example.ui.screens.AppRoutes
@@ -89,8 +91,8 @@ import com.example.ui.screens.SubscriptionScreen
 import com.example.ui.screens.TranslatorScreen
 import com.example.ui.screens.VoiceAssistantScreen
 import com.example.ui.screens.WritingStudioScreen
-import com.example.ui.theme.CyanAccent
-import com.example.ui.theme.DeepPurple
+import com.example.ui.theme.AuroraCyan
+import com.example.ui.theme.AuroraJade
 import com.example.ui.theme.SamajhAITheme
 import com.example.ui.theme.ThemePreference
 import androidx.compose.ui.graphics.Brush
@@ -226,6 +228,7 @@ private fun SamajhAuthenticatedShell(
     val adminAnnouncementsState by mainViewModel.adminAnnouncementsState.collectAsStateWithLifecycle()
     val adminRecordsState by mainViewModel.adminRecordsState.collectAsStateWithLifecycle()
     val adminUpgradeRequestsState by mainViewModel.adminUpgradeRequestsState.collectAsStateWithLifecycle()
+    val adminCouponsState by mainViewModel.adminCouponsState.collectAsStateWithLifecycle()
     val myUpgradeRequests by mainViewModel.myUpgradeRequestsState.collectAsStateWithLifecycle()
     val dailyBriefingState by toolsViewModel.dailyBriefingState.collectAsStateWithLifecycle()
 
@@ -235,6 +238,17 @@ private fun SamajhAuthenticatedShell(
     val effectiveTheme = profile?.let { p ->
         ThemePreference.entries.firstOrNull { it.name == p.themeMode } ?: localPrefs.themePreference
     } ?: localPrefs.themePreference
+
+    LaunchedEffect(profile?.last72hBonusAtMillis, planSettings.bonus72hDiamonds) {
+        val lastClaim = profile?.last72hBonusAtMillis ?: 0L
+        if (lastClaim > 0L) {
+            ReminderScheduler.schedule72hDiamondReminder(
+                context = context,
+                lastClaimMillis = lastClaim,
+                bonusAmount = planSettings.bonus72hDiamonds
+            )
+        }
+    }
 
     LaunchedEffect(profile?.uiLanguage, profile?.aiLanguage, profile?.themeMode) {
         if (profile != null) {
@@ -305,8 +319,8 @@ private fun SamajhAuthenticatedShell(
                                             Brush.horizontalGradient(
                                                 listOf(
                                                     Color.Transparent,
-                                                    CyanAccent.copy(alpha = 0.75f),
-                                                    DeepPurple.copy(alpha = 0.75f),
+                                                    AuroraCyan.copy(alpha = 0.75f),
+                                                    AuroraJade.copy(alpha = 0.75f),
                                                     Color.Transparent
                                                 )
                                             )
@@ -365,8 +379,8 @@ private fun SamajhAuthenticatedShell(
                                         Brush.verticalGradient(
                                             listOf(
                                                 Color.Transparent,
-                                                CyanAccent.copy(alpha = 0.65f),
-                                                DeepPurple.copy(alpha = 0.65f),
+                                                AuroraCyan.copy(alpha = 0.65f),
+                                                AuroraJade.copy(alpha = 0.65f),
                                                 Color.Transparent
                                             )
                                         )
@@ -410,6 +424,17 @@ private fun SamajhAuthenticatedShell(
                                             navigateTop(AppRoutes.CHAT)
                                             mainViewModel.sendChatMessage(prompt, effectiveAiLang, emptyList())
                                         },
+                                        onClaim72hBonus = {
+                                            mainViewModel.claim72hFreeBonus { claimedAt ->
+                                                ReminderScheduler.schedule72hDiamondReminder(
+                                                    context = context,
+                                                    lastClaimMillis = claimedAt,
+                                                    bonusAmount = planSettings.bonus72hDiamonds
+                                                )
+                                            }
+                                        },
+                                        onRedeemCoupon = mainViewModel::redeemCouponCode,
+                                        onClaimShareReward = mainViewModel::claimAppShareReward,
                                         onNavigate = { route ->
                                             if (route in topLevelItems.map { it.route }) navigateTop(route)
                                             else navController.navigate(route)
@@ -629,6 +654,8 @@ private fun SamajhAuthenticatedShell(
                                         onSelectAiLanguage = mainViewModel::updateAiLanguage,
                                         onSelectTheme = mainViewModel::updateThemePreference,
                                         onSubmitFeedback = mainViewModel::submitFeedback,
+                                        onRedeemCoupon = mainViewModel::redeemCouponCode,
+                                        onClaimShareReward = mainViewModel::claimAppShareReward,
                                         onNavigate = { navController.navigate(it) },
                                         onSignOut = {
                                             signOut(credentialManager = credentialManager, scope = scope)
@@ -657,6 +684,12 @@ private fun SamajhAuthenticatedShell(
                                     )
                                 }
 
+                                composable(AppRoutes.ABOUT_PRIVACY) {
+                                    AboutPrivacyScreen(
+                                        onBack = { navController.popBackStack() }
+                                    )
+                                }
+
                                 composable(AppRoutes.ADMIN) {
                                     AdminDashboardScreen(
                                         isAdmin = isAdmin,
@@ -668,10 +701,12 @@ private fun SamajhAuthenticatedShell(
                                         announcementsState = adminAnnouncementsState,
                                         adminRecordsState = adminRecordsState,
                                         upgradeRequestsState = adminUpgradeRequestsState,
+                                        couponsState = adminCouponsState,
                                         planSettings = planSettings,
                                         onBack = { navController.popBackStack() },
                                         onUpdateUserPlan = mainViewModel::adminUpdateUserPlan,
                                         onResetUserQuota = mainViewModel::adminResetUserQuota,
+                                        onAdjustUserDiamonds = mainViewModel::adminAdjustUserDiamonds,
                                         onDeleteUser = mainViewModel::adminDeleteUser,
                                         onUpdateFeedbackStatus = mainViewModel::adminUpdateFeedbackStatus,
                                         onApproveUpgrade = mainViewModel::adminApproveUpgrade,
@@ -681,6 +716,9 @@ private fun SamajhAuthenticatedShell(
                                         onCreateAnnouncement = mainViewModel::adminCreateAnnouncement,
                                         onToggleAnnouncement = mainViewModel::adminToggleAnnouncement,
                                         onDeleteAnnouncement = mainViewModel::adminDeleteAnnouncement,
+                                        onCreateCoupon = mainViewModel::adminCreateCoupon,
+                                        onToggleCoupon = mainViewModel::adminToggleCoupon,
+                                        onDeleteCoupon = mainViewModel::adminDeleteCoupon,
                                         onSavePlanSettings = mainViewModel::adminUpdatePlanSettings,
                                         onGrantAdmin = mainViewModel::adminGrantAdmin,
                                         onRevokeAdmin = mainViewModel::adminRevokeAdmin
