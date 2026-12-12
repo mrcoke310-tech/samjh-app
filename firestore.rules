@@ -67,7 +67,7 @@ service cloud.firestore {
     function existingDiamonds() {
       return ('diamondBalance' in existing())
         ? existing().diamondBalance
-        : (existing().planTier == 'PREMIUM' ? 5000 : (existing().planTier == 'PRO' ? 1500 : 100));
+        : (existing().planTier == 'PREMIUM' ? 5000 : (existing().planTier == 'PRO' ? 1500 : 60));
     }
 
     function isValidConversation(data) {
@@ -200,7 +200,7 @@ service cloud.firestore {
                        incoming().planTier == 'FREE' &&
                        incoming().keys().hasAll(['userId', 'displayName', 'email', 'uiLanguage', 'aiLanguage', 'themeMode', 'planTier', 'dailyAiCount', 'dailyResetDate', 'totalAiCount', 'createdAt', 'updatedAt']) &&
                        incoming().keys().hasOnly(['userId', 'displayName', 'email', 'photoUrl', 'uiLanguage', 'aiLanguage', 'themeMode', 'planTier', 'dailyAiCount', 'dailyResetDate', 'totalAiCount', 'diamondBalance', 'last72hBonusAtMillis', 'shareRewardCount', 'lastShareDate', 'lastCouponCode', 'createdAt', 'updatedAt']) &&
-                       (!('diamondBalance' in incoming()) || incoming().diamondBalance <= 100) &&
+                       (!('diamondBalance' in incoming()) || incoming().diamondBalance <= 60) &&
                        (!('last72hBonusAtMillis' in incoming()) || incoming().last72hBonusAtMillis == 0) &&
                        (!('shareRewardCount' in incoming()) || incoming().shareRewardCount == 0) &&
                        (!('lastShareDate' in incoming()) || incoming().lastShareDate == '') &&

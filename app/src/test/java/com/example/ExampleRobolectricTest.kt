@@ -10,6 +10,7 @@ import com.example.model.PaymentMethod
 import com.example.model.PlanTier
 import com.example.model.TaskPriority
 import com.example.model.UiLanguage
+import com.example.ui.screens.computeGstBreakdown
 import com.example.utils.AiTextFormatter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -79,8 +80,41 @@ class ExampleRobolectricTest {
         assertEquals(6L, AiFeatureKey.IMAGE.diamondCost)
         assertEquals(7L, AiFeatureKey.DOCUMENT.diamondCost)
         assertEquals(8L, AiFeatureKey.PDF.diamondCost)
+        assertEquals(60L, NexoraEconomy.DEFAULT_FREE_DIAMONDS)
+        assertEquals(60L, PlanTier.FREE.defaultDiamonds)
         assertEquals(10L, AiFeatureKey.FUTURISTIC.diamondCost)
         assertTrue(PlanTier.FREE.defaultDiamonds < PlanTier.PRO.defaultDiamonds)
         assertTrue(PlanTier.PRO.defaultDiamonds < PlanTier.PREMIUM.defaultDiamonds)
+    }
+
+    @Test
+    fun `gst calculator exclusive and inclusive math works accurately`() {
+        val exclusive = computeGstBreakdown(
+            unitAmount = 1000.0,
+            quantity = 2,
+            discountPercent = 10.0,
+            gstRate = 18.0,
+            isExclusive = true,
+            currency = "PKR"
+        )
+        assertEquals(2000.0, exclusive.grossSubtotal, 0.01)
+        assertEquals(200.0, exclusive.discountAmount, 0.01)
+        assertEquals(1800.0, exclusive.netAmount, 0.01)
+        assertEquals(324.0, exclusive.gstAmount, 0.01)
+        assertEquals(162.0, exclusive.halfTaxSplit, 0.01)
+        assertEquals(2124.0, exclusive.totalAmount, 0.01)
+
+        val inclusive = computeGstBreakdown(
+            unitAmount = 1180.0,
+            quantity = 1,
+            discountPercent = 0.0,
+            gstRate = 18.0,
+            isExclusive = false,
+            currency = "PKR"
+        )
+        assertEquals(1000.0, inclusive.netAmount, 0.01)
+        assertEquals(180.0, inclusive.gstAmount, 0.01)
+        assertEquals(90.0, inclusive.halfTaxSplit, 0.01)
+        assertEquals(1180.0, inclusive.totalAmount, 0.01)
     }
 }

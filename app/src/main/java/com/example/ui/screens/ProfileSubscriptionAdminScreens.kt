@@ -269,6 +269,7 @@ fun ProfileScreen(
                 }
 
                 item {
+                    val shareCount = profile?.shareRewardCount ?: 0L
                     Futuristic3DTiltCard(accentColor = DiamondGoldBright) {
                         Column(
                             modifier = Modifier
@@ -276,48 +277,35 @@ fun ProfileScreen(
                                 .padding(14.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text(
-                                text = "Redeem Coupon & Earn Diamonds",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold
-                            )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                OutlinedTextField(
-                                    value = couponInput,
-                                    onValueChange = { couponInput = it.uppercase() },
-                                    label = { Text("Coupon Code") },
-                                    placeholder = { Text("e.g., XYZ50") },
-                                    leadingIcon = { Icon(Icons.Rounded.ConfirmationNumber, contentDescription = null) },
-                                    singleLine = true,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("profile_coupon_input")
-                                )
-                                Button(
-                                    onClick = {
-                                        onRedeemCoupon(couponInput)
-                                        couponInput = ""
-                                    },
-                                    enabled = couponInput.trim().length >= 3,
-                                    modifier = Modifier
-                                        .height(52.dp)
-                                        .testTag("profile_redeem_coupon_button")
-                                ) {
-                                    Text("Redeem")
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Share Nexora AI & Earn Diamonds",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = "Shared $shareCount time(s) • Reward: +${planSettings.shareRewardDiamonds} ◆ once daily",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                TextButton(onClick = { onNavigate(AppRoutes.COUPONS) }) {
+                                    Text("Coupons Hub")
                                 }
                             }
-                            OutlinedButton(
+                            Button(
                                 onClick = {
                                     val shareIntent = Intent(Intent.ACTION_SEND).apply {
                                         type = "text/plain"
                                         putExtra(Intent.EXTRA_SUBJECT, "Try Nexora AI!")
                                         putExtra(
                                             Intent.EXTRA_TEXT,
-                                            "Meet Nexora AI — smart Urdu, Roman Urdu & English AI assistant for documents, PDFs, quizzes, code & daily planning! Earn Diamonds inside."
+                                            "Meet Nexora AI — smart Urdu, Roman Urdu & English AI assistant for documents, PDFs, quizzes, code, GST & daily planning! Start with ${planSettings.freeMonthlyDiamonds} Free Diamonds."
                                         )
                                     }
                                     shareLauncher.launch(Intent.createChooser(shareIntent, "Share Nexora AI"))
@@ -333,6 +321,35 @@ fun ProfileScreen(
                                     if (alreadySharedToday) "Share Reward Claimed Today ✓"
                                     else "Share App & Earn +${planSettings.shareRewardDiamonds} ◆"
                                 )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                OutlinedTextField(
+                                    value = couponInput,
+                                    onValueChange = { couponInput = it.uppercase() },
+                                    label = { Text("Quick Coupon Code") },
+                                    placeholder = { Text("e.g., XYZ50") },
+                                    leadingIcon = { Icon(Icons.Rounded.ConfirmationNumber, contentDescription = null) },
+                                    singleLine = true,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("profile_coupon_input")
+                                )
+                                OutlinedButton(
+                                    onClick = {
+                                        onRedeemCoupon(couponInput)
+                                        couponInput = ""
+                                    },
+                                    enabled = couponInput.trim().length >= 3,
+                                    modifier = Modifier
+                                        .height(52.dp)
+                                        .testTag("profile_redeem_coupon_button")
+                                ) {
+                                    Text("Redeem")
+                                }
                             }
                         }
                     }

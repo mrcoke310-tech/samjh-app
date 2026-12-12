@@ -1,7 +1,6 @@
 package com.example.ui.screens
 
 import android.Manifest
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -36,6 +35,7 @@ import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Bookmarks
+import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -53,7 +53,6 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Quiz
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Button
@@ -130,6 +129,8 @@ object AppRoutes {
     const val HOME = "home"
     const val CHAT = "chat"
     const val STUDIO_HUB = "studio_hub"
+    const val COUPONS = "coupons"
+    const val GST_CALCULATOR = "gst_calculator"
     const val PLANNER_HUB = "planner_hub"
     const val PROFILE = "profile"
     const val DOCUMENT_ANALYZER = "document_analyzer"
@@ -168,8 +169,6 @@ fun DashboardScreen(
     onGenerateDailyBriefing: () -> Unit,
     onQuickChatPrompt: (String) -> Unit,
     onClaim72hBonus: () -> Unit,
-    onRedeemCoupon: (String) -> Unit,
-    onClaimShareReward: () -> Unit,
     onNavigate: (String) -> Unit
 ) {
     val strings = LocalAppStrings.current
@@ -187,18 +186,11 @@ fun DashboardScreen(
     val activeRemindersCount = reminders.count { !it.completed }
 
     var searchQuery by remember { mutableStateOf("") }
-    var couponCodeInput by remember { mutableStateOf("") }
 
     val notifPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { _ ->
         onClaim72hBonus()
-    }
-
-    val shareLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) { _ ->
-        onClaimShareReward()
     }
 
     val quickPrompts = listOf(
@@ -211,6 +203,8 @@ fun DashboardScreen(
     val allTiles = listOf(
         DashboardTile(strings.featAiAssistant, strings.featAiAssistantSub, Icons.Rounded.AutoAwesome, AuroraJade, "tile_ai_chat", AppRoutes.CHAT, AiFeatureKey.CHAT.diamondCost),
         DashboardTile("Pro AI Lab", "6 Smart Tools • Decisions, Tasks, Pitch, Contracts, Budget & Ideas", Icons.Rounded.Bolt, DiamondGoldBright, "tile_futuristic_lab", AppRoutes.FUTURISTIC_LAB, AiFeatureKey.FUTURISTIC.diamondCost),
+        DashboardTile("GST Calculator", "Add or Remove GST with discount, quantity & invoice summary (Free)", Icons.Rounded.Calculate, EmeraldSuccess, "tile_gst_calculator", AppRoutes.GST_CALCULATOR),
+        DashboardTile("Coupons Hub", "Redeem promo codes & view claimed Diamond rewards", Icons.Rounded.ConfirmationNumber, DiamondGoldBright, "tile_coupons_hub", AppRoutes.COUPONS),
         DashboardTile(strings.featQuizArena, strings.featQuizArenaSub, Icons.Rounded.Quiz, AuroraCyan, "tile_quiz_arena", AppRoutes.QUIZ_ARENA, AiFeatureKey.QUIZ.diamondCost),
         DashboardTile(strings.featCodeCopilot, strings.featCodeCopilotSub, Icons.Rounded.Code, CelestialAzure, "tile_code_copilot", AppRoutes.CODE_COPILOT, AiFeatureKey.CODE.diamondCost),
         DashboardTile(strings.featDocAnalyzer, strings.featDocAnalyzerSub, Icons.Rounded.Description, CelestialAzure, "tile_doc_analyzer", AppRoutes.DOCUMENT_ANALYZER, AiFeatureKey.DOCUMENT.diamondCost),
@@ -541,7 +535,7 @@ fun DashboardScreen(
                     )
                 }
 
-                // 72-Hour Free Diamond Chest + Coupon Redeem + Share & Earn Rewards Hub
+                // 72-Hour Free Diamond Chest & Quick Shortcuts (Share is in Profile/Settings; full Coupon menu in Coupons tab)
                 item {
                     val lastClaim = profile?.last72hBonusAtMillis ?: 0L
                     val now = System.currentTimeMillis()
@@ -550,7 +544,6 @@ fun DashboardScreen(
                     val remainingMs = (unlockAt - now).coerceAtLeast(0L)
                     val hoursLeft = remainingMs / 3_600_000L
                     val minsLeft = (remainingMs % 3_600_000L) / 60_000L
-                    val alreadySharedToday = profile?.lastShareDate == todayDateKey
 
                     Futuristic3DTiltCard(accentColor = DiamondGoldBright) {
                         Column(
@@ -610,57 +603,28 @@ fun DashboardScreen(
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                OutlinedTextField(
-                                    value = couponCodeInput,
-                                    onValueChange = { couponCodeInput = it.uppercase() },
-                                    label = { Text("Coupon Code") },
-                                    placeholder = { Text("e.g., XYZ50") },
-                                    leadingIcon = { Icon(Icons.Rounded.ConfirmationNumber, contentDescription = null) },
-                                    singleLine = true,
+                                OutlinedButton(
+                                    onClick = { onNavigate(AppRoutes.COUPONS) },
                                     modifier = Modifier
                                         .weight(1f)
-                                        .testTag("dashboard_coupon_input")
-                                )
-                                Button(
-                                    onClick = {
-                                        onRedeemCoupon(couponCodeInput)
-                                        couponCodeInput = ""
-                                    },
-                                    enabled = couponCodeInput.trim().length >= 3,
-                                    modifier = Modifier
-                                        .height(52.dp)
-                                        .testTag("dashboard_redeem_coupon_button")
+                                        .testTag("dashboard_open_coupons_button")
                                 ) {
-                                    Text("Redeem")
+                                    Icon(Icons.Rounded.ConfirmationNumber, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Coupons Menu", maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
-                            }
-
-                            OutlinedButton(
-                                onClick = {
-                                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                        type = "text/plain"
-                                        putExtra(Intent.EXTRA_SUBJECT, "Try Nexora AI!")
-                                        putExtra(
-                                            Intent.EXTRA_TEXT,
-                                            "Meet Nexora AI — smart Urdu, Roman Urdu & English AI assistant for documents, PDFs, quizzes, code & daily planning! Earn Diamonds inside."
-                                        )
-                                    }
-                                    shareLauncher.launch(Intent.createChooser(shareIntent, "Share Nexora AI"))
-                                },
-                                enabled = !alreadySharedToday,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("dashboard_share_earn_button")
-                            ) {
-                                Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    if (alreadySharedToday) "Share Reward Claimed Today ✓"
-                                    else "Share Nexora AI & Earn +${planSettings.shareRewardDiamonds} ◆"
-                                )
+                                OutlinedButton(
+                                    onClick = { onNavigate(AppRoutes.GST_CALCULATOR) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("dashboard_open_gst_button")
+                                ) {
+                                    Icon(Icons.Rounded.Calculate, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("GST Calc", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
                             }
                         }
                     }

@@ -99,9 +99,9 @@ fun AboutPrivacyScreen(
                         title = "How Nexora Diamonds (◆) Work",
                         accentColor = DiamondGoldBright,
                         paragraphs = listOf(
-                            "Every plan (Free, Pro, and Premium) uses Nexora Diamonds (◆) plus a generous daily safety cap so heavy tasks and quick questions are balanced fairly:",
+                            "Every new Google account starts with 60 Free Diamonds (◆ 60). Every plan (Free, Pro, and Premium) uses Nexora Diamonds (◆) plus a generous daily safety cap so heavy tasks and quick questions are balanced fairly:",
                             AiFeatureKey.entries.joinToString("\n") { "• ${it.label}: ${it.diamondCost} Diamonds" },
-                            "Earn extra free Diamonds by opening the 72-Hour Free Diamond Chest, sharing Nexora AI with friends (once per day), or redeeming promotional Coupon Codes from Admin."
+                            "Earn extra free Diamonds by opening the 72-Hour Free Diamond Chest, sharing Nexora AI from your Profile/Settings (once per day), or redeeming promotional Coupon Codes in the Coupons tab."
                         )
                     )
                 }

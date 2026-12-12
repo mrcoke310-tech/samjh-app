@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ConfirmationNumber
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PersonAdd
@@ -48,6 +50,7 @@ import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -58,6 +61,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -119,6 +123,7 @@ fun AdminDashboardScreen(
     onUpdateUserPlan: (String, PlanTier) -> Unit,
     onResetUserQuota: (String) -> Unit,
     onAdjustUserDiamonds: (String, Long) -> Unit,
+    onSetUserDiamonds: (String, Long) -> Unit,
     onDeleteUser: (String) -> Unit,
     onUpdateFeedbackStatus: (String, FeedbackStatus) -> Unit,
     onApproveUpgrade: (UserFeedback, PlanTier) -> Unit,
@@ -130,6 +135,7 @@ fun AdminDashboardScreen(
     onDeleteAnnouncement: (String) -> Unit,
     onCreateCoupon: (String, Long, Long) -> Unit,
     onToggleCoupon: (CouponCode) -> Unit,
+    onUpdateCoupon: (String, Long, Long, Boolean) -> Unit,
     onDeleteCoupon: (String) -> Unit,
     onSavePlanSettings: (
         free: Long,
@@ -256,6 +262,7 @@ fun AdminDashboardScreen(
                     feedbackState = feedbackState,
                     upgradeRequestsState = upgradeRequestsState,
                     announcementsState = announcementsState,
+                    couponsState = couponsState,
                     planSettings = planSettings
                 )
                 1 -> AdminUsersTab(
@@ -266,6 +273,7 @@ fun AdminDashboardScreen(
                     onUpdateUserPlan = onUpdateUserPlan,
                     onResetUserQuota = onResetUserQuota,
                     onAdjustUserDiamonds = onAdjustUserDiamonds,
+                    onSetUserDiamonds = onSetUserDiamonds,
                     onDeleteUser = onDeleteUser,
                     onOpenUserReceipts = { user -> selectedUserForReceipts = user }
                 )
@@ -286,6 +294,7 @@ fun AdminDashboardScreen(
                     couponsState = couponsState,
                     onCreateCoupon = onCreateCoupon,
                     onToggleCoupon = onToggleCoupon,
+                    onUpdateCoupon = onUpdateCoupon,
                     onDeleteCoupon = onDeleteCoupon
                 )
                 5 -> AdminConfigTab(
@@ -480,6 +489,7 @@ private fun AdminAnalyticsTab(
     feedbackState: UiState<List<UserFeedback>>,
     upgradeRequestsState: UiState<List<UpgradeRequest>>,
     announcementsState: UiState<List<Announcement>>,
+    couponsState: UiState<List<CouponCode>>,
     planSettings: PlanSettings
 ) {
     val context = LocalContext.current
@@ -495,12 +505,21 @@ private fun AdminAnalyticsTab(
             is UiState.Error -> item { ErrorBannerCard(usersState.message) }
             is UiState.Success -> {
                 val users = usersState.data
+                val totalUsers = users.size.coerceAtLeast(1)
                 val totalAi = users.sumOf { it.totalAiCount }
                 val activeToday = users.count { it.dailyResetDate == todayDateKey && it.dailyAiCount > 0L }
                 val todayAiCalls = users.filter { it.dailyResetDate == todayDateKey }.sumOf { it.dailyAiCount }
                 val freeCount = users.count { it.planTier == PlanTier.FREE.name }
                 val proCount = users.count { it.planTier == PlanTier.PRO.name }
                 val premiumCount = users.count { it.planTier == PlanTier.PREMIUM.name }
+
+                val totalDiamondsHeld = users.sumOf { it.diamondBalance }
+                val totalShareClaims = users.sumOf { it.shareRewardCount }
+                val coupons = (couponsState as? UiState.Success)?.data ?: emptyList()
+                val activeCouponsCount = coupons.count { it.active && it.usedCount < it.maxUses }
+                val totalCouponRedemptions = coupons.sumOf { it.usedCount }
+                val totalCouponDiamondsAwarded = coupons.sumOf { it.usedCount * it.diamondReward }
+
                 val feedbackList = (feedbackState as? UiState.Success)?.data ?: emptyList()
                 val openFeedback = feedbackList.count { it.status == FeedbackStatus.OPEN.name }
                 val requests = (upgradeRequestsState as? UiState.Success)?.data ?: emptyList()
@@ -524,26 +543,56 @@ private fun AdminAnalyticsTab(
                 }
                 item {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        AdminMetricCard("Diamonds Held", "◆ $totalDiamondsHeld", Modifier.weight(1f))
+                        AdminMetricCard("Share Claims", "$totalShareClaims", Modifier.weight(1f))
+                    }
+                }
+                item {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        AdminMetricCard("Coupon Uses", "$totalCouponRedemptions ($activeCouponsCount active)", Modifier.weight(1f))
+                        AdminMetricCard("Coupon ◆ Given", "◆ $totalCouponDiamondsAwarded", Modifier.weight(1f))
+                    }
+                }
+                item {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         AdminMetricCard("Pending Payments", "$pendingPayments", Modifier.weight(1f))
                         AdminMetricCard("Verified PKR", "PKR $approvedRevenuePkr", Modifier.weight(1f))
                     }
                 }
                 item {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        AdminMetricCard("Free / Pro / Prem", "$freeCount / $proCount / $premiumCount", Modifier.weight(1f))
-                        AdminMetricCard("Open Feedback", "$openFeedback", Modifier.weight(1f))
+                    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Plan Tier Distribution & Feedback ($openFeedback open)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Text("Free: $freeCount users (${(freeCount * 100) / totalUsers}%)", style = MaterialTheme.typography.bodySmall)
+                            LinearProgressIndicator(
+                                progress = { freeCount.toFloat() / totalUsers.toFloat() },
+                                modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(4.dp))
+                            )
+                            Text("Pro: $proCount users (${(proCount * 100) / totalUsers}%)", style = MaterialTheme.typography.bodySmall)
+                            LinearProgressIndicator(
+                                progress = { proCount.toFloat() / totalUsers.toFloat() },
+                                modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(4.dp)),
+                                color = AuroraCyan
+                            )
+                            Text("Premium: $premiumCount users (${(premiumCount * 100) / totalUsers}%)", style = MaterialTheme.typography.bodySmall)
+                            LinearProgressIndicator(
+                                progress = { premiumCount.toFloat() / totalUsers.toFloat() },
+                                modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(4.dp)),
+                                color = DiamondGoldBright
+                            )
+                        }
                     }
                 }
                 item {
                     val langGroups = users.groupBy { it.uiLanguage }
                     ElevatedCard(modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("User Language & Quota Snapshot", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Text("User Language & Economy Snapshot", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                             langGroups.forEach { (lang, list) ->
                                 Text("$lang: ${list.size} users", style = MaterialTheme.typography.bodySmall)
                             }
                             Text(
-                                "Active announcements: $activeAnnouncements • Quotas: ${planSettings.freeDailyLimit} / ${planSettings.proDailyLimit} / ${planSettings.premiumDailyLimit} per day",
+                                "Active announcements: $activeAnnouncements • Starter Bonus: ◆ ${planSettings.freeMonthlyDiamonds} • 72h Chest: ◆ ${planSettings.bonus72hDiamonds} • Quotas: ${planSettings.freeDailyLimit}/${planSettings.proDailyLimit}/${planSettings.premiumDailyLimit}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -572,10 +621,11 @@ private fun AdminAnalyticsTab(
                                     appendLine("Nexora AI Admin Report ($todayDateKey)")
                                     appendLine("Total Users: ${users.size} (Active Today: $activeToday)")
                                     appendLine("Total AI Requests: $totalAi (Today: $todayAiCalls)")
+                                    appendLine("Diamonds Held: ◆ $totalDiamondsHeld | Coupon Uses: $totalCouponRedemptions (◆ $totalCouponDiamondsAwarded) | Shares: $totalShareClaims")
                                     appendLine("Plans -> Free: $freeCount | Pro: $proCount | Premium: $premiumCount")
                                     appendLine("Payments -> Pending: $pendingPayments | Approved PKR: $approvedRevenuePkr")
                                     appendLine("User Emails:")
-                                    users.forEach { appendLine("- ${it.displayName} <${it.email}> [${it.planTier}]") }
+                                    users.forEach { appendLine("- ${it.displayName} <${it.email}> [${it.planTier}, ◆ ${it.diamondBalance}]") }
                                 }
                                 val shareIntent = Intent(Intent.ACTION_SEND).apply {
                                     type = "text/plain"
@@ -607,6 +657,13 @@ private fun AdminMetricCard(label: String, value: String, modifier: Modifier = M
     }
 }
 
+private enum class AdminUserSort(val label: String) {
+    MOST_ACTIVE("Most Active"),
+    MOST_DIAMONDS("Most Diamonds"),
+    MOST_TOTAL_AI("Most AI Calls"),
+    NAME_ASC("Name A-Z")
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AdminUsersTab(
@@ -617,13 +674,16 @@ private fun AdminUsersTab(
     onUpdateUserPlan: (String, PlanTier) -> Unit,
     onResetUserQuota: (String) -> Unit,
     onAdjustUserDiamonds: (String, Long) -> Unit,
+    onSetUserDiamonds: (String, Long) -> Unit,
     onDeleteUser: (String) -> Unit,
     onOpenUserReceipts: (UserProfile) -> Unit
 ) {
     val clipboard = LocalClipboardManager.current
     var searchQuery by remember { mutableStateOf("") }
     var tierFilter by remember { mutableStateOf<PlanTier?>(null) }
+    var sortMode by remember { mutableStateOf(AdminUserSort.MOST_ACTIVE) }
     var userToDelete by remember { mutableStateOf<UserProfile?>(null) }
+    var diamondEditTarget by remember { mutableStateOf<UserProfile?>(null) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -637,6 +697,13 @@ private fun AdminUsersTab(
                 onValueChange = { searchQuery = it },
                 placeholder = { Text("Search users by email, name, or UID...") },
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { searchQuery = "" }) {
+                            Icon(Icons.Rounded.Close, contentDescription = "Clear search")
+                        }
+                    }
+                },
                 singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -659,6 +726,20 @@ private fun AdminUsersTab(
                     )
                 }
             }
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Sort:", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                AdminUserSort.entries.forEach { sort ->
+                    FilterChip(
+                        selected = sortMode == sort,
+                        onClick = { sortMode = sort },
+                        label = { Text(sort.label) }
+                    )
+                }
+            }
         }
 
         LazyColumn(
@@ -670,7 +751,7 @@ private fun AdminUsersTab(
                 is UiState.Loading -> item { LoadingThinkingCard("Loading users...") }
                 is UiState.Error -> item { ErrorBannerCard(usersState.message) }
                 is UiState.Success -> {
-                    val filtered = usersState.data.filter { u ->
+                    val rawFiltered = usersState.data.filter { u ->
                         val q = searchQuery.trim().lowercase()
                         val matchesQuery = q.isEmpty() ||
                             u.displayName.lowercase().contains(q) ||
@@ -679,6 +760,32 @@ private fun AdminUsersTab(
                         val matchesTier = tierFilter == null || u.planTier == tierFilter?.name
                         matchesQuery && matchesTier
                     }
+                    val filtered = when (sortMode) {
+                        AdminUserSort.MOST_ACTIVE -> rawFiltered.sortedByDescending {
+                            if (it.dailyResetDate == todayDateKey) it.dailyAiCount else 0L
+                        }
+                        AdminUserSort.MOST_DIAMONDS -> rawFiltered.sortedByDescending { it.diamondBalance }
+                        AdminUserSort.MOST_TOTAL_AI -> rawFiltered.sortedByDescending { it.totalAiCount }
+                        AdminUserSort.NAME_ASC -> rawFiltered.sortedBy { it.displayName.lowercase() }
+                    }
+                    val totalFilteredDiamonds = filtered.sumOf { it.diamondBalance }
+                    val totalFilteredShares = filtered.sumOf { it.shareRewardCount }
+
+                    item {
+                        Surface(
+                            shape = MaterialTheme.shapes.small,
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "Showing ${filtered.size} / ${usersState.data.size} users • ◆ $totalFilteredDiamonds total • $totalFilteredShares shares",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                            )
+                        }
+                    }
+
                     if (filtered.isEmpty()) {
                         item {
                             Text(
@@ -729,11 +836,11 @@ private fun AdminUsersTab(
                                                 )
                                             }
                                             Text(
-                                                "Today: $usedToday • ◆ ${user.diamondBalance} • Total: ${user.totalAiCount} • Lang: ${user.uiLanguage}",
+                                                "Today: $usedToday • ◆ ${user.diamondBalance} • Total AI: ${user.totalAiCount} • Shares: ${user.shareRewardCount}",
                                                 style = MaterialTheme.typography.bodySmall
                                             )
                                             Text(
-                                                "UID: $uid",
+                                                "UID: $uid • Lang: ${user.uiLanguage}",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
@@ -779,11 +886,22 @@ private fun AdminUsersTab(
                                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                                             verticalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
+                                            OutlinedButton(onClick = { onAdjustUserDiamonds(uid, -50L) }) {
+                                                Text("-50 ◆")
+                                            }
                                             OutlinedButton(onClick = { onAdjustUserDiamonds(uid, 50L) }) {
                                                 Text("+50 ◆")
                                             }
                                             OutlinedButton(onClick = { onAdjustUserDiamonds(uid, 200L) }) {
                                                 Text("+200 ◆")
+                                            }
+                                            OutlinedButton(
+                                                onClick = { diamondEditTarget = user },
+                                                modifier = Modifier.testTag("admin_edit_diamonds_btn_$uid")
+                                            ) {
+                                                Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(15.dp))
+                                                Spacer(Modifier.width(4.dp))
+                                                Text("Set ◆")
                                             }
                                             OutlinedButton(
                                                 onClick = { onOpenUserReceipts(user) },
@@ -805,6 +923,85 @@ private fun AdminUsersTab(
                 }
             }
         }
+    }
+
+    diamondEditTarget?.let { target ->
+        val uid = target.userId.ifBlank { target.id }
+        var exactInput by remember(uid) { mutableStateOf(target.diamondBalance.toString()) }
+        var deltaInput by remember(uid) { mutableStateOf("100") }
+        AlertDialog(
+            onDismissRequest = { diamondEditTarget = null },
+            title = {
+                Text(
+                    "Manage Diamonds • ${target.displayName.ifBlank { "User" }}",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "Current Balance: ◆ ${target.diamondBalance}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                    OutlinedTextField(
+                        value = deltaInput,
+                        onValueChange = { deltaInput = it.filter { ch -> ch.isDigit() } },
+                        label = { Text("Quick Add / Deduct Amount") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                val amt = deltaInput.toLongOrNull() ?: 0L
+                                if (amt > 0L) {
+                                    onAdjustUserDiamonds(uid, -amt)
+                                    diamondEditTarget = null
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Deduct (-)") }
+                        Button(
+                            onClick = {
+                                val amt = deltaInput.toLongOrNull() ?: 0L
+                                if (amt > 0L) {
+                                    onAdjustUserDiamonds(uid, amt)
+                                    diamondEditTarget = null
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Add (+)") }
+                    }
+                    OutlinedTextField(
+                        value = exactInput,
+                        onValueChange = { exactInput = it.filter { ch -> ch.isDigit() } },
+                        label = { Text("Or Set Exact Diamond Balance") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("admin_exact_diamonds_input")
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val exact = exactInput.toLongOrNull() ?: target.diamondBalance
+                        onSetUserDiamonds(uid, exact)
+                        diamondEditTarget = null
+                    },
+                    modifier = Modifier.testTag("admin_confirm_exact_diamonds")
+                ) { Text("Set Exact") }
+            },
+            dismissButton = {
+                TextButton(onClick = { diamondEditTarget = null }) { Text("Cancel") }
+            }
+        )
     }
 
     userToDelete?.let { target ->
@@ -833,13 +1030,32 @@ private fun AdminPaymentsTab(
     var viewMode by remember { mutableIntStateOf(0) } // 0 = All / Queue, 1 = Grouped By User
     var statusFilter by remember { mutableStateOf<UpgradeRequestStatus?>(null) }
     var selectedUserUidInTab by remember { mutableStateOf<String?>(null) }
+    var receiptSearch by remember { mutableStateOf("") }
 
     Column(modifier = Modifier.fillMaxSize()) {
+        OutlinedTextField(
+            value = receiptSearch,
+            onValueChange = { receiptSearch = it },
+            placeholder = { Text("Search receipts by user, email, TID, or plan...") },
+            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+            trailingIcon = {
+                if (receiptSearch.isNotEmpty()) {
+                    IconButton(onClick = { receiptSearch = "" }) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Clear search")
+                    }
+                }
+            },
+            singleLine = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .testTag("admin_receipt_search")
+        )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = 16.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             FilterChip(
@@ -877,11 +1093,40 @@ private fun AdminPaymentsTab(
                 is UiState.Loading -> item { LoadingThinkingCard("Loading user receipts...") }
                 is UiState.Error -> item { ErrorBannerCard(requestsState.message) }
                 is UiState.Success -> {
-                    val all = requestsState.data
+                    val q = receiptSearch.trim().lowercase()
+                    val all = requestsState.data.filter { req ->
+                        q.isEmpty() ||
+                            req.userName.lowercase().contains(q) ||
+                            req.userEmail.lowercase().contains(q) ||
+                            req.userId.lowercase().contains(q) ||
+                            req.transactionRef.lowercase().contains(q) ||
+                            req.requestedPlan.lowercase().contains(q)
+                    }
+                    val pendingCount = all.count { it.status == UpgradeRequestStatus.PENDING.name }
+                    val approvedCount = all.count { it.status == UpgradeRequestStatus.APPROVED.name }
+                    val approvedPkr = all.filter { it.status == UpgradeRequestStatus.APPROVED.name }.sumOf { it.amountPkr }
+
+                    if (requestsState.data.isNotEmpty()) {
+                        item {
+                            Surface(
+                                shape = MaterialTheme.shapes.small,
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = "${all.size} receipts • Pending: $pendingCount • Approved: $approvedCount • Verified PKR $approvedPkr",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                )
+                            }
+                        }
+                    }
+
                     if (all.isEmpty()) {
                         item {
                             Text(
-                                "No payment receipts uploaded yet.",
+                                if (requestsState.data.isEmpty()) "No payment receipts uploaded yet." else "No receipts match \"$receiptSearch\".",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -890,7 +1135,7 @@ private fun AdminPaymentsTab(
                         val grouped = all.groupBy { it.userId }.entries.toList()
                         items(grouped, key = { it.key }) { (uid, list) ->
                             val first = list.first()
-                            val pendingCount = list.count { it.status == UpgradeRequestStatus.PENDING.name }
+                            val pendingUserCount = list.count { it.status == UpgradeRequestStatus.PENDING.name }
                             val isExpanded = selectedUserUidInTab == uid
                             ElevatedCard(modifier = Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -916,9 +1161,9 @@ private fun AdminPaymentsTab(
                                             )
                                         }
                                         Text(
-                                            if (pendingCount > 0) "$pendingCount Pending" else "Reviewed",
+                                            if (pendingUserCount > 0) "$pendingUserCount Pending" else "Reviewed",
                                             style = MaterialTheme.typography.labelMedium,
-                                            color = if (pendingCount > 0) AmberWarning else EmeraldSuccess,
+                                            color = if (pendingUserCount > 0) AmberWarning else EmeraldSuccess,
                                             fontWeight = FontWeight.Bold
                                         )
                                     }
@@ -1121,7 +1366,29 @@ private fun AdminFeedbackTab(
                 is UiState.Loading -> item { LoadingThinkingCard("Loading feedback...") }
                 is UiState.Error -> item { ErrorBannerCard(feedbackState.message) }
                 is UiState.Success -> {
-                    val itemsList = feedbackState.data.filter { statusFilter == null || it.status == statusFilter?.name }
+                    val allFeedback = feedbackState.data
+                    val openCount = allFeedback.count { it.status == FeedbackStatus.OPEN.name }
+                    val resolvedCount = allFeedback.count { it.status == FeedbackStatus.RESOLVED.name }
+                    val avgRating = if (allFeedback.isNotEmpty()) {
+                        allFeedback.map { it.rating }.average()
+                    } else 0.0
+                    if (allFeedback.isNotEmpty()) {
+                        item {
+                            Surface(
+                                shape = MaterialTheme.shapes.small,
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = "Total: ${allFeedback.size} • Open: $openCount • Resolved: $resolvedCount • Avg Rating: ${"%.1f".format(avgRating)}★",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                )
+                            }
+                        }
+                    }
+                    val itemsList = allFeedback.filter { statusFilter == null || it.status == statusFilter?.name }
                     if (itemsList.isEmpty()) {
                         item {
                             Text(
@@ -1189,17 +1456,28 @@ private fun AdminFeedbackTab(
     }
 }
 
+private enum class AdminCouponFilter(val label: String) {
+    ALL("All"),
+    ACTIVE("Active"),
+    PAUSED("Paused"),
+    EXHAUSTED("Exhausted")
+}
+
 @Composable
 private fun AdminCouponsTab(
     couponsState: UiState<List<CouponCode>>,
     onCreateCoupon: (String, Long, Long) -> Unit,
     onToggleCoupon: (CouponCode) -> Unit,
+    onUpdateCoupon: (String, Long, Long, Boolean) -> Unit,
     onDeleteCoupon: (String) -> Unit
 ) {
+    val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     var couponCode by remember { mutableStateOf("") }
     var diamondReward by remember { mutableStateOf("50") }
     var maxUses by remember { mutableStateOf("100") }
+    var statusFilter by remember { mutableStateOf(AdminCouponFilter.ALL) }
+    var editingCoupon by remember { mutableStateOf<CouponCode?>(null) }
 
     LazyColumn(
         modifier = Modifier
@@ -1227,7 +1505,7 @@ private fun AdminCouponsTab(
                         )
                     }
                     Text(
-                        "Create custom promo codes (e.g., XYZ50 -> 50 ◆) that each user can redeem once inside Nexora AI.",
+                        "Create custom promo codes (e.g., XYZ50 -> 50 ◆) that each user can redeem once in the Coupons Hub.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1247,6 +1525,7 @@ private fun AdminCouponsTab(
                             value = diamondReward,
                             onValueChange = { diamondReward = it.filter { ch -> ch.isDigit() } },
                             label = { Text("Reward (◆)") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
                             modifier = Modifier
                                 .weight(1f)
@@ -1256,6 +1535,7 @@ private fun AdminCouponsTab(
                             value = maxUses,
                             onValueChange = { maxUses = it.filter { ch -> ch.isDigit() } },
                             label = { Text("Max Uses") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
                             modifier = Modifier
                                 .weight(1f)
@@ -1287,52 +1567,178 @@ private fun AdminCouponsTab(
             is UiState.Error -> item { ErrorBannerCard(couponsState.message) }
             is UiState.Success -> {
                 val coupons = couponsState.data
-                if (coupons.isEmpty()) {
+                val activeCount = coupons.count { it.active && it.usedCount < it.maxUses }
+                val totalClaims = coupons.sumOf { it.usedCount }
+                val totalDiamondsGiven = coupons.sumOf { it.usedCount * it.diamondReward }
+
+                if (coupons.isNotEmpty()) {
+                    item {
+                        Surface(
+                            shape = MaterialTheme.shapes.small,
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "Total: ${coupons.size} • Active: $activeCount • Redemptions: $totalClaims • ◆ $totalDiamondsGiven Awarded",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                            )
+                        }
+                    }
+                    item {
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            AdminCouponFilter.entries.forEach { f ->
+                                FilterChip(
+                                    selected = statusFilter == f,
+                                    onClick = { statusFilter = f },
+                                    label = { Text(f.label) }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                val filteredCoupons = coupons.filter { c ->
+                    when (statusFilter) {
+                        AdminCouponFilter.ALL -> true
+                        AdminCouponFilter.ACTIVE -> c.active && c.usedCount < c.maxUses
+                        AdminCouponFilter.PAUSED -> !c.active
+                        AdminCouponFilter.EXHAUSTED -> c.usedCount >= c.maxUses
+                    }
+                }
+
+                if (filteredCoupons.isEmpty()) {
                     item {
                         Text(
-                            "No coupon codes created yet.",
+                            if (coupons.isEmpty()) "No coupon codes created yet." else "No coupons match this filter.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 } else {
-                    items(coupons, key = { it.code.ifBlank { it.id } }) { coupon ->
+                    items(filteredCoupons, key = { it.code.ifBlank { it.id } }) { coupon ->
                         val codeId = coupon.code.ifBlank { coupon.id }
+                        val maxCount = coupon.maxUses.coerceAtLeast(1L)
+                        val progress = (coupon.usedCount.toFloat() / maxCount.toFloat()).coerceIn(0f, 1f)
                         ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                            Row(
+                            Column(
                                 modifier = Modifier.padding(14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "$codeId • +${coupon.diamondReward} ◆",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = "Used: ${coupon.usedCount} / ${coupon.maxUses} • ${if (coupon.active) "Active" else "Paused"}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "$codeId • +${coupon.diamondReward} ◆",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            text = "Used: ${coupon.usedCount} / ${coupon.maxUses} • ${if (!coupon.active) "Paused" else if (coupon.usedCount >= coupon.maxUses) "Exhausted" else "Active"}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    IconButton(onClick = { clipboard.setText(AnnotatedString(codeId)) }) {
+                                        Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy coupon code")
+                                    }
+                                    IconButton(onClick = { editingCoupon = coupon }) {
+                                        Icon(Icons.Rounded.Edit, contentDescription = "Edit coupon")
+                                    }
+                                    IconButton(onClick = {
+                                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(Intent.EXTRA_SUBJECT, "Nexora AI Promo Code: $codeId")
+                                            putExtra(
+                                                Intent.EXTRA_TEXT,
+                                                "Redeem promo code $codeId inside Nexora AI Coupons Hub to unlock +${coupon.diamondReward} Free Diamonds!"
+                                            )
+                                        }
+                                        context.startActivity(Intent.createChooser(shareIntent, "Share Coupon Code"))
+                                    }) {
+                                        Icon(Icons.Rounded.Share, contentDescription = "Share promo code")
+                                    }
+                                    Switch(checked = coupon.active, onCheckedChange = { onToggleCoupon(coupon) })
+                                    IconButton(onClick = { onDeleteCoupon(codeId) }) {
+                                        Icon(
+                                            Icons.Rounded.DeleteOutline,
+                                            contentDescription = "Delete coupon",
+                                            tint = MaterialTheme.colorScheme.error
+                                        )
+                                    }
                                 }
-                                IconButton(onClick = { clipboard.setText(AnnotatedString(codeId)) }) {
-                                    Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy coupon code")
-                                }
-                                Switch(checked = coupon.active, onCheckedChange = { onToggleCoupon(coupon) })
-                                IconButton(onClick = { onDeleteCoupon(codeId) }) {
-                                    Icon(
-                                        Icons.Rounded.DeleteOutline,
-                                        contentDescription = "Delete coupon",
-                                        tint = MaterialTheme.colorScheme.error
-                                    )
-                                }
+                                LinearProgressIndicator(
+                                    progress = { progress },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(6.dp)
+                                        .clip(RoundedCornerShape(3.dp)),
+                                    color = if (coupon.active) EmeraldSuccess else AmberWarning
+                                )
                             }
                         }
                     }
                 }
             }
         }
+    }
+
+    editingCoupon?.let { target ->
+        val codeId = target.code.ifBlank { target.id }
+        var editReward by remember(codeId) { mutableStateOf(target.diamondReward.toString()) }
+        var editMaxUses by remember(codeId) { mutableStateOf(target.maxUses.toString()) }
+        var editActive by remember(codeId) { mutableStateOf(target.active) }
+        AlertDialog(
+            onDismissRequest = { editingCoupon = null },
+            title = { Text("Edit Coupon: $codeId") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = editReward,
+                        onValueChange = { editReward = it.filter { ch -> ch.isDigit() } },
+                        label = { Text("Reward (◆)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = editMaxUses,
+                        onValueChange = { editMaxUses = it.filter { ch -> ch.isDigit() } },
+                        label = { Text("Max Uses") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Coupon Active", style = MaterialTheme.typography.bodyMedium)
+                        Switch(checked = editActive, onCheckedChange = { editActive = it })
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val r = editReward.toLongOrNull() ?: target.diamondReward
+                        val m = editMaxUses.toLongOrNull() ?: target.maxUses
+                        onUpdateCoupon(codeId, r, m, editActive)
+                        editingCoupon = null
+                    }
+                ) { Text("Save Changes") }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingCoupon = null }) { Text("Cancel") }
+            }
+        )
     }
 }
 
@@ -1402,6 +1808,18 @@ private fun AdminConfigTab(
             ElevatedCard(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Plan Quotas, Diamond Economy & Admin JazzCash", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Surface(
+                        shape = MaterialTheme.shapes.small,
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "Live Economy: Starter ◆ $freeMonthlyDiamonds • 72h Chest ◆ $bonus72hDiamonds • Share ◆ $shareRewardDiamonds • JazzCash: $jazzcashNumber ($jazzcashTitle)",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.secondary,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(value = freeLimit, onValueChange = { freeLimit = it }, label = { Text("Free/day") }, modifier = Modifier.weight(1f), singleLine = true)
                         OutlinedTextField(value = proLimit, onValueChange = { proLimit = it }, label = { Text("Pro/day") }, modifier = Modifier.weight(1f), singleLine = true)

@@ -14,6 +14,7 @@ import com.example.model.Announcement
 import com.example.model.ChatMessage
 import com.example.model.Conversation
 import com.example.model.CouponCode
+import com.example.model.CouponRedemption
 import com.example.model.FeedbackCategory
 import com.example.model.FeedbackStatus
 import com.example.model.LibraryItem
@@ -65,6 +66,12 @@ data class ChatScreenState(
     val errorMessage: String? = null
 )
 
+data class CouponRedeemUiState(
+    val isSubmitting: Boolean = false,
+    val statusMessage: String? = null,
+    val isError: Boolean = false
+)
+
 class SamajhMainViewModel(
     private val firestoreRepo: SamajhFirestoreRepository,
     private val aiRepo: SamajhAiRepository,
@@ -86,6 +93,9 @@ class SamajhMainViewModel(
 
     private val _chatState = MutableStateFlow(ChatScreenState())
     val chatState: StateFlow<ChatScreenState> = _chatState.asStateFlow()
+
+    private val _couponUiState = MutableStateFlow(CouponRedeemUiState())
+    val couponUiState: StateFlow<CouponRedeemUiState> = _couponUiState.asStateFlow()
 
     private val _activeConversationId = MutableStateFlow<String?>(null)
     private var chatJob: Job? = null
@@ -250,6 +260,14 @@ class SamajhMainViewModel(
             }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 
+    val myCouponRedemptionsState: StateFlow<List<CouponRedemption>> =
+        firestoreRepo.observeMyCouponRedemptions(currentUserId)
+            .catch { error ->
+                if (error is CancellationException) throw error
+                emit(emptyList())
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val adminUpgradeRequestsState: StateFlow<UiState<List<UpgradeRequest>>> =
         isAdmin.flatMapLatest { admin ->
@@ -302,14 +320,24 @@ class SamajhMainViewModel(
     }
 
     fun redeemCouponCode(code: String) {
+        if (_couponUiState.value.isSubmitting) return
         viewModelScope.launch {
+            _couponUiState.value = CouponRedeemUiState(isSubmitting = true)
             val res = firestoreRepo.redeemCouponCode(code)
             res.onSuccess { reward ->
-                _snackbarEvents.tryEmit("Coupon redeemed! +$reward Diamonds added to your wallet.")
+                val msg = "Coupon redeemed! +$reward Diamonds added to your wallet."
+                _couponUiState.value = CouponRedeemUiState(isSubmitting = false, statusMessage = msg, isError = false)
+                _snackbarEvents.tryEmit(msg)
             }.onFailure { err ->
-                _snackbarEvents.tryEmit(err.message ?: "Invalid or already used coupon code.")
+                val msg = err.message ?: "Invalid or already used coupon code."
+                _couponUiState.value = CouponRedeemUiState(isSubmitting = false, statusMessage = msg, isError = true)
+                _snackbarEvents.tryEmit(msg)
             }
         }
+    }
+
+    fun clearCouponBanner() {
+        _couponUiState.value = _couponUiState.value.copy(statusMessage = null, isError = false)
     }
 
     // --- PREFERENCES ---
@@ -761,6 +789,17 @@ class SamajhMainViewModel(
         }
     }
 
+    fun adminSetUserDiamonds(targetUserId: String, exactBalance: Long) {
+        viewModelScope.launch {
+            val res = firestoreRepo.adminSetUserDiamonds(targetUserId, exactBalance)
+            res.onSuccess { updated ->
+                _snackbarEvents.tryEmit("User Diamond balance set to ◆ $updated")
+            }.onFailure { err ->
+                _snackbarEvents.tryEmit(err.message ?: "Could not set Diamond balance")
+            }
+        }
+    }
+
     fun adminCreateCoupon(code: String, diamondReward: Long, maxUses: Long) {
         viewModelScope.launch {
             val res = firestoreRepo.createCouponByAdmin(code, diamondReward, maxUses)
@@ -777,6 +816,15 @@ class SamajhMainViewModel(
             if (res.isFailure) {
                 _snackbarEvents.tryEmit(res.exceptionOrNull()?.message ?: "Failed to update coupon")
             }
+        }
+    }
+
+    fun adminUpdateCoupon(codeId: String, diamondReward: Long, maxUses: Long, active: Boolean) {
+        viewModelScope.launch {
+            val res = firestoreRepo.updateCouponByAdmin(codeId, diamondReward, maxUses, active)
+            _snackbarEvents.tryEmit(
+                if (res.isSuccess) "Coupon $codeId updated!" else res.exceptionOrNull()?.message ?: "Update failed"
+            )
         }
     }
 

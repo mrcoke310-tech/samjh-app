@@ -1,33 +1,41 @@
 package com.example.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.ConfirmationNumber
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -36,11 +44,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -78,8 +89,10 @@ import com.example.ui.screens.AiChatScreen
 import com.example.ui.screens.AppRoutes
 import com.example.ui.screens.AuthOnboardingScreen
 import com.example.ui.screens.CodeCopilotScreen
+import com.example.ui.screens.CouponsScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.FuturisticLabScreen
+import com.example.ui.screens.GstCalculatorScreen
 import com.example.ui.screens.MediaToolMode
 import com.example.ui.screens.MultimodalMediaAnalyzerScreen
 import com.example.ui.screens.PersonalLibraryScreen
@@ -230,6 +243,8 @@ private fun SamajhAuthenticatedShell(
     val adminUpgradeRequestsState by mainViewModel.adminUpgradeRequestsState.collectAsStateWithLifecycle()
     val adminCouponsState by mainViewModel.adminCouponsState.collectAsStateWithLifecycle()
     val myUpgradeRequests by mainViewModel.myUpgradeRequestsState.collectAsStateWithLifecycle()
+    val myCouponRedemptions by mainViewModel.myCouponRedemptionsState.collectAsStateWithLifecycle()
+    val couponUiState by mainViewModel.couponUiState.collectAsStateWithLifecycle()
     val dailyBriefingState by toolsViewModel.dailyBriefingState.collectAsStateWithLifecycle()
 
     val profile = (profileState as? UiState.Success)?.data
@@ -281,6 +296,8 @@ private fun SamajhAuthenticatedShell(
         TopNavItem(AppRoutes.HOME, strings.navHome, Icons.Rounded.Dashboard, "nav_home"),
         TopNavItem(AppRoutes.CHAT, strings.navChat, Icons.Rounded.AutoAwesome, "nav_chat"),
         TopNavItem(AppRoutes.STUDIO_HUB, strings.navTools, Icons.Rounded.Explore, "nav_studio"),
+        TopNavItem(AppRoutes.COUPONS, strings.navCoupons, Icons.Rounded.ConfirmationNumber, "nav_coupons"),
+        TopNavItem(AppRoutes.GST_CALCULATOR, strings.navGst, Icons.Rounded.Calculate, "nav_gst"),
         TopNavItem(AppRoutes.PLANNER_HUB, strings.navPlan, Icons.Rounded.Checklist, "nav_plan"),
         TopNavItem(AppRoutes.PROFILE, strings.navProfile, Icons.Rounded.Person, "nav_profile")
     )
@@ -304,49 +321,90 @@ private fun SamajhAuthenticatedShell(
         ) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 val useNavRail = maxWidth >= 680.dp
+                val isCompactNav = maxWidth < 340.dp
 
                 Scaffold(
                     contentWindowInsets = WindowInsets.safeDrawing,
                     snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
                     bottomBar = {
                         if (showBottomChrome && !useNavRail) {
-                            Column {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(1.5.dp)
-                                        .background(
-                                            Brush.horizontalGradient(
-                                                listOf(
-                                                    Color.Transparent,
-                                                    AuroraCyan.copy(alpha = 0.75f),
-                                                    AuroraJade.copy(alpha = 0.75f),
-                                                    Color.Transparent
+                            Surface(
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f),
+                                tonalElevation = 6.dp
+                            ) {
+                                Column {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(1.5.dp)
+                                            .background(
+                                                Brush.horizontalGradient(
+                                                    listOf(
+                                                        Color.Transparent,
+                                                        AuroraCyan.copy(alpha = 0.8f),
+                                                        AuroraJade.copy(alpha = 0.8f),
+                                                        Color.Transparent
+                                                    )
                                                 )
                                             )
-                                        )
-                                )
-                                NavigationBar(
-                                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
-                                    tonalElevation = 4.dp
-                                ) {
-                                    topLevelItems.forEach { item ->
-                                        val selected = navBackStackEntry?.destination?.hierarchy?.any { it.route == item.route } == true
-                                        NavigationBarItem(
-                                            selected = selected,
-                                            onClick = { navigateTop(item.route) },
-                                            icon = { Icon(item.icon, contentDescription = item.label) },
-                                            label = {
+                                    )
+                                    val rowModifier = if (isCompactNav) {
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState())
+                                            .padding(horizontal = 4.dp, vertical = 4.dp)
+                                    } else {
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 2.dp, vertical = 4.dp)
+                                    }
+                                    Row(
+                                        modifier = rowModifier,
+                                        horizontalArrangement = if (isCompactNav) Arrangement.spacedBy(2.dp) else Arrangement.SpaceEvenly,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        topLevelItems.forEach { item ->
+                                            val selected = navBackStackEntry?.destination?.hierarchy?.any { it.route == item.route } == true
+                                            val tintColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                            val itemModifier = (if (isCompactNav) Modifier.width(56.dp) else Modifier.weight(1f))
+                                                .defaultMinSize(minHeight = 52.dp)
+                                                .clip(RoundedCornerShape(14.dp))
+                                                .clickable { navigateTop(item.route) }
+                                                .padding(vertical = 4.dp, horizontal = 2.dp)
+                                                .testTag(item.tag)
+
+                                            Column(
+                                                modifier = itemModifier,
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.Center
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(12.dp))
+                                                        .background(
+                                                            if (selected) AuroraCyan.copy(alpha = 0.16f) else Color.Transparent
+                                                        )
+                                                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Icon(
+                                                        imageVector = item.icon,
+                                                        contentDescription = item.label,
+                                                        tint = tintColor,
+                                                        modifier = Modifier.size(20.dp)
+                                                    )
+                                                }
                                                 Text(
                                                     text = item.label,
+                                                    color = tintColor,
+                                                    fontSize = 9.5.sp,
+                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                                     maxLines = 1,
                                                     softWrap = false,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                    fontSize = 11.sp
+                                                    overflow = TextOverflow.Ellipsis
                                                 )
-                                            },
-                                            modifier = Modifier.testTag(item.tag)
-                                        )
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -433,12 +491,41 @@ private fun SamajhAuthenticatedShell(
                                                 )
                                             }
                                         },
-                                        onRedeemCoupon = mainViewModel::redeemCouponCode,
-                                        onClaimShareReward = mainViewModel::claimAppShareReward,
                                         onNavigate = { route ->
                                             if (route in topLevelItems.map { it.route }) navigateTop(route)
                                             else navController.navigate(route)
                                         }
+                                    )
+                                }
+
+                                composable(AppRoutes.COUPONS) {
+                                    CouponsScreen(
+                                        profile = profile,
+                                        planSettings = planSettings,
+                                        redemptions = myCouponRedemptions,
+                                        couponUiState = couponUiState,
+                                        onRedeemCoupon = mainViewModel::redeemCouponCode,
+                                        onClearBanner = mainViewModel::clearCouponBanner,
+                                        onClaim72hBonus = {
+                                            mainViewModel.claim72hFreeBonus { claimedAt ->
+                                                ReminderScheduler.schedule72hDiamondReminder(
+                                                    context = context,
+                                                    lastClaimMillis = claimedAt,
+                                                    bonusAmount = planSettings.bonus72hDiamonds
+                                                )
+                                            }
+                                        },
+                                        onOpenSettingsShare = { navigateTop(AppRoutes.PROFILE) },
+                                        onOpenUpgrade = { navController.navigate(AppRoutes.SUBSCRIPTION) }
+                                    )
+                                }
+
+                                composable(AppRoutes.GST_CALCULATOR) {
+                                    GstCalculatorScreen(
+                                        onSaveToLibrary = { type, title, body ->
+                                            mainViewModel.saveToLibrary(type, title, body.take(180), body, effectiveAiLang.name)
+                                        },
+                                        onNotify = mainViewModel::notifyUser
                                     )
                                 }
 
@@ -707,6 +794,7 @@ private fun SamajhAuthenticatedShell(
                                         onUpdateUserPlan = mainViewModel::adminUpdateUserPlan,
                                         onResetUserQuota = mainViewModel::adminResetUserQuota,
                                         onAdjustUserDiamonds = mainViewModel::adminAdjustUserDiamonds,
+                                        onSetUserDiamonds = mainViewModel::adminSetUserDiamonds,
                                         onDeleteUser = mainViewModel::adminDeleteUser,
                                         onUpdateFeedbackStatus = mainViewModel::adminUpdateFeedbackStatus,
                                         onApproveUpgrade = mainViewModel::adminApproveUpgrade,
@@ -718,6 +806,7 @@ private fun SamajhAuthenticatedShell(
                                         onDeleteAnnouncement = mainViewModel::adminDeleteAnnouncement,
                                         onCreateCoupon = mainViewModel::adminCreateCoupon,
                                         onToggleCoupon = mainViewModel::adminToggleCoupon,
+                                        onUpdateCoupon = mainViewModel::adminUpdateCoupon,
                                         onDeleteCoupon = mainViewModel::adminDeleteCoupon,
                                         onSavePlanSettings = mainViewModel::adminUpdatePlanSettings,
                                         onGrantAdmin = mainViewModel::adminGrantAdmin,

@@ -8,7 +8,7 @@ import com.google.firebase.firestore.ServerTimestamp
 
 object NexoraEconomy {
     const val BONUS_72H_INTERVAL_MS: Long = 72L * 3600L * 1000L // 259,200,000 ms (72 hours)
-    const val DEFAULT_FREE_DIAMONDS: Long = 100L
+    const val DEFAULT_FREE_DIAMONDS: Long = 60L
     const val DEFAULT_PRO_DIAMONDS: Long = 1500L
     const val DEFAULT_PREMIUM_DIAMONDS: Long = 5000L
     const val DEFAULT_BONUS_72H_DIAMONDS: Long = 25L
@@ -371,3 +371,14 @@ data class CouponCode(
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
+
+@Keep
+@IgnoreExtraProperties
+data class CouponRedemption(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val code: String = "",
+    val diamondReward: Long = 0L,
+    @ServerTimestamp val redeemedAt: Timestamp? = null
+)
+

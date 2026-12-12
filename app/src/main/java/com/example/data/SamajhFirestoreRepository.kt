@@ -12,6 +12,7 @@ import com.example.model.Announcement
 import com.example.model.ChatMessage
 import com.example.model.Conversation
 import com.example.model.CouponCode
+import com.example.model.CouponRedemption
 import com.example.model.FeedbackCategory
 import com.example.model.FeedbackStatus
 import com.example.model.LibraryItem
@@ -501,6 +502,20 @@ class SamajhFirestoreRepository(
             handleFirestoreError(e, OperationType.WRITE, path)
             Result.failure(e)
         }
+    }
+
+    fun observeMyCouponRedemptions(userId: String): Flow<List<CouponRedemption>> = flow {
+        val path = "users/$userId/couponRedemptions"
+        emitAll(
+            db.collection("users").document(userId).collection("couponRedemptions")
+                .orderBy("redeemedAt", Query.Direction.DESCENDING)
+                .limit(50)
+                .snapshots()
+                .map { snap ->
+                    snap.toObjects(CouponRedemption::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                }
+                .unwrapFirestoreCancellation(userId, path)
+        )
     }
 
     fun observeUsageRecords(userId: String): Flow<List<UsageRecord>> = flow {
@@ -1148,6 +1163,26 @@ class SamajhFirestoreRepository(
         }
     }
 
+    suspend fun adminSetUserDiamonds(targetUserId: String, exactBalance: Long): Result<Long> {
+        val path = "users/$targetUserId"
+        return try {
+            requireUserId()
+            val safeBalance = exactBalance.coerceIn(0L, 10_000_000L)
+            db.collection("users").document(targetUserId).update(
+                mapOf(
+                    "diamondBalance" to safeBalance,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(safeBalance)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
     suspend fun resetUserDailyQuotaByAdmin(targetUserId: String): Result<Unit> {
         val path = "users/$targetUserId"
         return try {
@@ -1421,6 +1456,34 @@ class SamajhFirestoreRepository(
             requireUserId()
             db.collection("coupons").document(codeId).update(
                 mapOf(
+                    "active" to active,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun updateCouponByAdmin(
+        codeId: String,
+        diamondReward: Long,
+        maxUses: Long,
+        active: Boolean
+    ): Result<Unit> {
+        val path = "coupons/$codeId"
+        return try {
+            requireUserId()
+            val safeReward = diamondReward.coerceIn(1L, 50000L)
+            val safeMax = maxUses.coerceIn(1L, 1000000L)
+            db.collection("coupons").document(codeId).update(
+                mapOf(
+                    "diamondReward" to safeReward,
+                    "maxUses" to safeMax,
                     "active" to active,
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
