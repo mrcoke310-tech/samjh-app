@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Bookmarks
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -156,7 +157,8 @@ fun DashboardScreen(
     onDismissDecisionBanner: (String) -> Unit,
     onGenerateDailyBriefing: () -> Unit,
     onQuickChatPrompt: (String) -> Unit,
-    onNavigate: (String) -> Unit
+    onNavigate: (String) -> Unit,
+    onOpenReportProblem: (String) -> Unit = {}
 ) {
     val strings = LocalAppStrings.current
     val displayName = profile?.displayName?.ifBlank { "Friend" } ?: "Friend"
@@ -197,7 +199,8 @@ fun DashboardScreen(
         DashboardTile(strings.featSmartReminders, strings.featSmartRemindersSub, Icons.Rounded.Alarm, Color(0xFFEA580C), "tile_smart_reminders", AppRoutes.SMART_REMINDERS),
         DashboardTile(strings.featSavedHistory, strings.featSavedHistorySub, Icons.Rounded.Bookmarks, Color(0xFF0D9488), "tile_saved_history", AppRoutes.LIBRARY),
         DashboardTile(strings.featProfile, strings.featProfileSub, Icons.Rounded.Person, Color(0xFF64748B), "tile_profile", AppRoutes.PROFILE),
-        DashboardTile(strings.featAboutPrivacy, strings.featAboutPrivacySub, Icons.Rounded.Info, AuroraCyan, "tile_about_privacy", AppRoutes.ABOUT_PRIVACY)
+        DashboardTile(strings.featAboutPrivacy, strings.featAboutPrivacySub, Icons.Rounded.Info, AuroraCyan, "tile_about_privacy", AppRoutes.ABOUT_PRIVACY),
+        DashboardTile(strings.reportProblem, strings.reportProblemSub, Icons.Rounded.BugReport, Color(0xFFEF4444), "tile_report_problem", "__action_report_problem__")
     )
 
     val filteredTiles = remember(allTiles, searchQuery) {
@@ -562,7 +565,10 @@ fun DashboardScreen(
 
                             when (dailyBriefingState) {
                                 is UiState.Loading -> LoadingThinkingCard("Building your personalized daily plan...")
-                                is UiState.Error -> ErrorBannerCard(message = dailyBriefingState.message)
+                                is UiState.Error -> ErrorBannerCard(
+                                    message = dailyBriefingState.message,
+                                    onReportProblem = onOpenReportProblem
+                                )
                                 is UiState.Success -> Surface(
                                     shape = MaterialTheme.shapes.medium,
                                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
@@ -664,7 +670,13 @@ fun DashboardScreen(
                                 tag = tile.tag,
                                 phaseSeed = (rowIndex * columns + colIndex) * 0.65f,
                                 diamondCost = tile.diamondCost,
-                                onClick = { onNavigate(tile.route) },
+                                onClick = {
+                                    if (tile.route == "__action_report_problem__") {
+                                        onOpenReportProblem("")
+                                    } else {
+                                        onNavigate(tile.route)
+                                    }
+                                },
                                 modifier = Modifier.weight(1f)
                             )
                         }

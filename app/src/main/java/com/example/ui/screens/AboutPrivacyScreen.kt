@@ -9,10 +9,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Diamond
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
@@ -21,6 +23,7 @@ import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -28,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.i18n.LocalAppStrings
@@ -44,7 +48,8 @@ import com.example.ui.theme.EmeraldSuccess
 
 @Composable
 fun AboutPrivacyScreen(
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onOpenReportProblem: (String) -> Unit = {}
 ) {
     val strings = LocalAppStrings.current
 
@@ -139,9 +144,26 @@ fun AboutPrivacyScreen(
                         accentColor = AuroraJade,
                         paragraphs = listOf(
                             "You own your data. At any time, open Profile -> Delete Account to permanently wipe your chats, tasks, reminders, saved library items, and user record.",
-                            "For support or feedback, tap 'Send Feedback' inside your Profile screen."
+                            "For support or bug reports, tap 'Report a Problem' below or inside your Profile screen."
                         )
                     )
+                }
+
+                item {
+                    OutlinedButton(
+                        onClick = { onOpenReportProblem("") },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("about_report_problem_button")
+                    ) {
+                        Icon(
+                            Icons.Rounded.BugReport,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(strings.reportProblem)
+                    }
                 }
 
                 item {

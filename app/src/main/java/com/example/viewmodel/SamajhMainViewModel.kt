@@ -608,6 +608,44 @@ class SamajhMainViewModel(
         }
     }
 
+    fun submitProblemReport(
+        area: String,
+        priorityLabel: String,
+        description: String,
+        diagnosticDetails: String,
+        severityRating: Int
+    ) {
+        viewModelScope.launch {
+            val cleanDesc = description.trim()
+            if (cleanDesc.isEmpty()) {
+                _snackbarEvents.tryEmit("Please describe the problem before sending.")
+                return@launch
+            }
+            val cleanDiag = diagnosticDetails.trim().take(550)
+            val appVersion = com.example.BuildConfig.VERSION_NAME
+            val composed = buildString {
+                appendLine("[Problem Report • Area: $area • Urgency: $priorityLabel • v$appVersion]")
+                appendLine("Issue: $cleanDesc")
+                if (cleanDiag.isNotBlank()) {
+                    appendLine("Details: $cleanDiag")
+                }
+            }.trim().take(2000)
+
+            val res = firestoreRepo.submitFeedback(
+                category = FeedbackCategory.BUG,
+                message = composed,
+                rating = severityRating.coerceIn(1, 5)
+            )
+            _snackbarEvents.tryEmit(
+                if (res.isSuccess) {
+                    "Problem report sent to Admin! Thank you for reporting."
+                } else {
+                    res.exceptionOrNull()?.message ?: "Could not send problem report."
+                }
+            )
+        }
+    }
+
     fun deleteAccount(onDeleted: () -> Unit, onRequiresRecentLogin: (String) -> Unit) {
         viewModelScope.launch {
             val dataRes = firestoreRepo.deleteAllUserData(currentUserId)

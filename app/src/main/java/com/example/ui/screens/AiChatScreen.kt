@@ -89,7 +89,8 @@ fun AiChatScreen(
     onNewChat: () -> Unit,
     onSelectConversation: (String) -> Unit,
     onDeleteConversation: (String) -> Unit,
-    onSaveMessageToLibrary: (String) -> Unit
+    onSaveMessageToLibrary: (String) -> Unit,
+    onReportProblem: (String) -> Unit = {}
 ) {
     val strings = LocalAppStrings.current
     val clipboard = LocalClipboardManager.current
@@ -291,7 +292,8 @@ fun AiChatScreen(
                         message = chatState.errorMessage,
                         onRetry = if (messages.any { it.role == "USER" }) {
                             { onRegenerate(messages) }
-                        } else null
+                        } else null,
+                        onReportProblem = onReportProblem
                     )
                 }
             }

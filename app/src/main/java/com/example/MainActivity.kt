@@ -5,7 +5,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.example.firebase.configureAppCheck
-import com.example.firebase.prewarmAppCheck
 import com.example.ui.AppNavigation
 
 class MainActivity : ComponentActivity() {
@@ -14,7 +13,6 @@ class MainActivity : ComponentActivity() {
 
         // Configure Firebase App Check with launch intent BEFORE Compose UI or ViewModels.
         configureAppCheck(this, intent)
-        prewarmAppCheck()
 
         enableEdgeToEdge()
         setContent {

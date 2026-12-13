@@ -42,8 +42,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -104,6 +106,7 @@ import com.example.ui.screens.SubscriptionScreen
 import com.example.ui.screens.TranslatorScreen
 import com.example.ui.screens.VoiceAssistantScreen
 import com.example.ui.screens.WritingStudioScreen
+import com.example.ui.components.ReportProblemDialog
 import com.example.ui.theme.AuroraCyan
 import com.example.ui.theme.AuroraJade
 import com.example.ui.theme.SamajhAITheme
@@ -287,6 +290,8 @@ private fun SamajhAuthenticatedShell(
             snackbarHostState.showSnackbar(msg)
         }
     }
+
+    var reportProblemDiagnostic by remember { mutableStateOf<String?>(null) }
 
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -482,6 +487,9 @@ private fun SamajhAuthenticatedShell(
                                             navigateTop(AppRoutes.CHAT)
                                             mainViewModel.sendChatMessage(prompt, effectiveAiLang, emptyList())
                                         },
+                                        onOpenReportProblem = { diag ->
+                                            reportProblemDiagnostic = diag
+                                        },
                                         onNavigate = { route ->
                                             if (route in topLevelItems.map { it.route }) navigateTop(route)
                                             else navController.navigate(route)
@@ -576,6 +584,9 @@ private fun SamajhAuthenticatedShell(
                                         onNewChat = mainViewModel::startNewConversation,
                                         onSelectConversation = mainViewModel::selectConversation,
                                         onDeleteConversation = mainViewModel::deleteConversation,
+                                        onReportProblem = { diag ->
+                                            reportProblemDiagnostic = diag
+                                        },
                                         onSaveMessageToLibrary = { reply ->
                                             mainViewModel.saveToLibrary(
                                                 itemType = LibraryItemType.CHAT,
@@ -732,6 +743,9 @@ private fun SamajhAuthenticatedShell(
                                         onSelectAiLanguage = mainViewModel::updateAiLanguage,
                                         onSelectTheme = mainViewModel::updateThemePreference,
                                         onSubmitFeedback = mainViewModel::submitFeedback,
+                                        onOpenReportProblem = { diag ->
+                                            reportProblemDiagnostic = diag
+                                        },
                                         onRedeemCoupon = mainViewModel::redeemCouponCode,
                                         onClaimShareReward = mainViewModel::claimAppShareReward,
                                         onNavigate = { navController.navigate(it) },
@@ -764,7 +778,10 @@ private fun SamajhAuthenticatedShell(
 
                                 composable(AppRoutes.ABOUT_PRIVACY) {
                                     AboutPrivacyScreen(
-                                        onBack = { navController.popBackStack() }
+                                        onBack = { navController.popBackStack() },
+                                        onOpenReportProblem = { diag ->
+                                            reportProblemDiagnostic = diag
+                                        }
                                     )
                                 }
 
@@ -807,6 +824,23 @@ private fun SamajhAuthenticatedShell(
                             }
                         }
                     }
+                }
+
+                reportProblemDiagnostic?.let { diag ->
+                    ReportProblemDialog(
+                        initialDiagnostic = diag,
+                        onSubmit = { area, priorityLabel, description, diagnosticDetails, severityRating ->
+                            mainViewModel.submitProblemReport(
+                                area = area,
+                                priorityLabel = priorityLabel,
+                                description = description,
+                                diagnosticDetails = diagnosticDetails,
+                                severityRating = severityRating
+                            )
+                            reportProblemDiagnostic = null
+                        },
+                        onDismiss = { reportProblemDiagnostic = null }
+                    )
                 }
             }
         }

@@ -30,6 +30,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ConfirmationNumber
@@ -166,6 +167,12 @@ fun AdminDashboardScreen(
     val pendingReceipts = allRequests.filter { it.status == UpgradeRequestStatus.PENDING.name }
     val pendingPaymentsCount = pendingReceipts.size
 
+    val allFeedbackList = (feedbackState as? UiState.Success)?.data ?: emptyList()
+    val openBugReports = allFeedbackList.filter {
+        it.category == FeedbackCategory.BUG.name && it.status == FeedbackStatus.OPEN.name
+    }
+    val openBugReportsCount = openBugReports.size
+
     var receiptToApprove by remember { mutableStateOf<UpgradeRequest?>(null) }
     var receiptToReject by remember { mutableStateOf<UpgradeRequest?>(null) }
     var zoomReceiptBitmap by remember { mutableStateOf<Bitmap?>(null) }
@@ -240,6 +247,46 @@ fun AdminDashboardScreen(
                 }
             }
 
+            if (openBugReportsCount > 0) {
+                val latestBug = openBugReports.first()
+                Surface(
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { selectedTab = 3 }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.BugReport,
+                            contentDescription = "Open problem reports",
+                            tint = MaterialTheme.colorScheme.error
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "$openBugReportsCount Open Problem Report(s) from Users",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                            Text(
+                                text = "${latestBug.userEmail.ifBlank { latestBug.userId }}: ${latestBug.message.lineSequence().firstOrNull().orEmpty()}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        TextButton(onClick = { selectedTab = 3 }) {
+                            Text("Review")
+                        }
+                    }
+                }
+            }
+
             ScrollableTabRow(selectedTabIndex = selectedTab, edgePadding = 12.dp) {
                 Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Analytics") })
                 Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Users") })
@@ -250,7 +297,13 @@ fun AdminDashboardScreen(
                         Text(if (pendingPaymentsCount > 0) "Receipts ($pendingPaymentsCount)" else "Receipts")
                     }
                 )
-                Tab(selected = selectedTab == 3, onClick = { selectedTab = 3 }, text = { Text("Feedback") })
+                Tab(
+                    selected = selectedTab == 3,
+                    onClick = { selectedTab = 3 },
+                    text = {
+                        Text(if (openBugReportsCount > 0) "Reports ($openBugReportsCount)" else "Reports & Feedback")
+                    }
+                )
                 Tab(selected = selectedTab == 4, onClick = { selectedTab = 4 }, text = { Text("Coupons") })
                 Tab(selected = selectedTab == 5, onClick = { selectedTab = 5 }, text = { Text("Config") })
             }
@@ -1334,19 +1387,20 @@ private fun AdminFeedbackTab(
     onDeleteFeedback: (String) -> Unit
 ) {
     var statusFilter by remember { mutableStateOf<FeedbackStatus?>(null) }
+    var categoryFilter by remember { mutableStateOf<FeedbackCategory?>(null) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .padding(horizontal = 16.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             FilterChip(
                 selected = statusFilter == null,
                 onClick = { statusFilter = null },
-                label = { Text("All") }
+                label = { Text("All Status") }
             )
             FeedbackStatus.entries.forEach { st ->
                 FilterChip(
@@ -1357,17 +1411,52 @@ private fun AdminFeedbackTab(
             }
         }
 
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(
+                selected = categoryFilter == null,
+                onClick = { categoryFilter = null },
+                label = { Text("All Types") }
+            )
+            FeedbackCategory.entries.forEach { cat ->
+                FilterChip(
+                    selected = categoryFilter == cat,
+                    onClick = { categoryFilter = cat },
+                    leadingIcon = if (cat == FeedbackCategory.BUG) {
+                        {
+                            Icon(
+                                imageVector = Icons.Rounded.BugReport,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    } else null,
+                    label = {
+                        Text(if (cat == FeedbackCategory.BUG) "Problem Reports" else cat.label)
+                    }
+                )
+            }
+        }
+
         LazyColumn(
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             when (feedbackState) {
-                is UiState.Loading -> item { LoadingThinkingCard("Loading feedback...") }
+                is UiState.Loading -> item { LoadingThinkingCard("Loading reports & feedback...") }
                 is UiState.Error -> item { ErrorBannerCard(feedbackState.message) }
                 is UiState.Success -> {
                     val allFeedback = feedbackState.data
                     val openCount = allFeedback.count { it.status == FeedbackStatus.OPEN.name }
+                    val openBugCount = allFeedback.count {
+                        it.category == FeedbackCategory.BUG.name && it.status == FeedbackStatus.OPEN.name
+                    }
                     val resolvedCount = allFeedback.count { it.status == FeedbackStatus.RESOLVED.name }
                     val avgRating = if (allFeedback.isNotEmpty()) {
                         allFeedback.map { it.rating }.average()
@@ -1380,7 +1469,7 @@ private fun AdminFeedbackTab(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
-                                    text = "Total: ${allFeedback.size} • Open: $openCount • Resolved: $resolvedCount • Avg Rating: ${"%.1f".format(avgRating)}★",
+                                    text = "Total: ${allFeedback.size} • Open Bugs: $openBugCount • Open: $openCount • Resolved: $resolvedCount • Avg: ${"%.1f".format(avgRating)}★",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
@@ -1388,17 +1477,21 @@ private fun AdminFeedbackTab(
                             }
                         }
                     }
-                    val itemsList = allFeedback.filter { statusFilter == null || it.status == statusFilter?.name }
+                    val itemsList = allFeedback.filter { fb ->
+                        (statusFilter == null || fb.status == statusFilter?.name) &&
+                            (categoryFilter == null || fb.category == categoryFilter?.name)
+                    }
                     if (itemsList.isEmpty()) {
                         item {
                             Text(
-                                "No feedback items in this filter.",
+                                "No reports or feedback items match this filter.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     } else {
                         items(itemsList, key = { it.id }) { fb ->
+                            val isBugReport = fb.category == FeedbackCategory.BUG.name
                             ElevatedCard(modifier = Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Row(
@@ -1406,11 +1499,41 @@ private fun AdminFeedbackTab(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(
-                                            "${FeedbackCategory.fromRaw(fb.category).label} • ${fb.rating}★",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.secondary
-                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            if (isBugReport) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(999.dp),
+                                                    color = MaterialTheme.colorScheme.errorContainer
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Rounded.BugReport,
+                                                            contentDescription = null,
+                                                            tint = MaterialTheme.colorScheme.error,
+                                                            modifier = Modifier.size(14.dp)
+                                                        )
+                                                        Text(
+                                                            text = "PROBLEM REPORT",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = MaterialTheme.colorScheme.error
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            Text(
+                                                "${FeedbackCategory.fromRaw(fb.category).label} • ${fb.rating}★",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = if (isBugReport) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary
+                                            )
+                                        }
                                         IconButton(onClick = { onDeleteFeedback(fb.id) }) {
                                             Icon(
                                                 Icons.Rounded.DeleteOutline,
@@ -1437,7 +1560,10 @@ private fun AdminFeedbackTab(
                                         }
                                     }
 
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(
+                                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
                                         FeedbackStatus.entries.forEach { st ->
                                             FilterChip(
                                                 selected = fb.status == st.name,

@@ -140,4 +140,27 @@ class ExampleRobolectricTest {
             prefs.getString("com.google.firebase.appcheck.debug.DEBUG_SECRET", null)
         )
     }
+
+    @Test
+    fun `app check diagnostic formatting preserves underlying attestation root error`() {
+        assertTrue(com.example.firebase.isRetryBackoffErrorMessage("Too many attempts."))
+        assertTrue(
+            com.example.firebase.isHttpExchangeRejectionMessage(
+                "Error returned from API. code: 403 body: App attestation failed."
+            )
+        )
+
+        val formattedWithRoot = com.example.firebase.formatAppCheckDiagnosticMessage(
+            primaryError = IllegalStateException("Too many attempts."),
+            rememberedRootError = "Error returned from API. code: 403 body: App attestation failed."
+        )
+        assertTrue(formattedWithRoot.contains("Cooldown active after: Error returned from API"))
+        assertTrue(formattedWithRoot.contains("403"))
+
+        val formattedWithoutRoot = com.example.firebase.formatAppCheckDiagnosticMessage(
+            primaryError = IllegalStateException("Too many attempts."),
+            rememberedRootError = null
+        )
+        assertTrue(formattedWithoutRoot.contains("cooldown active"))
+    }
 }

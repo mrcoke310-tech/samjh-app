@@ -104,7 +104,7 @@ class SamajhAiRepository {
             if (!isAppCheckFailure(e)) {
                 throw e
             }
-            Log.w(TAG, "Server rejected App Check token; force-refreshing token and retrying once", e)
+            Log.w(TAG, "Server rejected cached App Check token; forcing one token refresh", e)
             val refreshResult = ensureValidAppCheckToken(forceRefresh = true)
             refreshResult.onFailure { refreshErr ->
                 throw refreshErr
@@ -114,7 +114,7 @@ class SamajhAiRepository {
             } catch (retryErr: Exception) {
                 if (isAppCheckFailure(retryErr)) {
                     throw AppCheckAttestationException(
-                        "Firebase App Check rejected this app build (${retryErr.message ?: "invalid token"}). Please update to the latest APK built with Firebase App Check reCAPTCHA configuration.",
+                        "Firebase App Check rejected this request (${retryErr.message ?: "invalid token"}). Please check your internet connection or tap Report to notify Admin.",
                         retryErr
                     )
                 }

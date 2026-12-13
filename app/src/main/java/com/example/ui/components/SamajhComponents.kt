@@ -11,12 +11,15 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.BookmarkAdd
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Refresh
@@ -44,6 +48,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,6 +56,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -488,6 +497,7 @@ fun LoadingThinkingCard(message: String) {
 fun ErrorBannerCard(
     message: String,
     onRetry: (() -> Unit)? = null,
+    onReportProblem: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
@@ -498,25 +508,54 @@ fun ErrorBannerCard(
             containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.12f)
         )
     ) {
-        Row(
+        Column(
             modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(
-                imageVector = Icons.Rounded.ErrorOutline,
-                contentDescription = "Error",
-                tint = MaterialTheme.colorScheme.error
-            )
-            Text(
-                text = message,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.weight(1f)
-            )
-            AnimatedVisibility(visible = onRetry != null) {
-                TextButton(onClick = { onRetry?.invoke() }) {
-                    Text(strings.retry)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.ErrorOutline,
+                    contentDescription = "Error",
+                    tint = MaterialTheme.colorScheme.error
+                )
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.weight(1f)
+                )
+                if (onRetry != null && onReportProblem == null) {
+                    TextButton(onClick = onRetry) {
+                        Text(strings.retry)
+                    }
+                }
+            }
+            if (onReportProblem != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    AnimatedVisibility(visible = onRetry != null) {
+                        TextButton(onClick = { onRetry?.invoke() }) {
+                            Text(strings.retry)
+                        }
+                    }
+                    TextButton(
+                        onClick = { onReportProblem(message) },
+                        modifier = Modifier.testTag("error_report_problem_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.BugReport,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(strings.reportToAdmin)
+                    }
                 }
             }
         }
@@ -592,6 +631,146 @@ fun ConfirmDangerDialog(
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
             ) {
                 Text(confirmText)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
+}
+
+@Composable
+fun ReportProblemDialog(
+    initialDiagnostic: String = "",
+    onSubmit: (area: String, priorityLabel: String, description: String, diagnosticDetails: String, severityRating: Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val areas = listOf(
+        "AI Chat",
+        "Login / Verification",
+        "Studio Tools",
+        "Coupons & Diamonds",
+        "GST Calculator",
+        "Other"
+    )
+    val urgencies = listOf(
+        Triple("Urgent", 1, "App Blocked"),
+        Triple("Major", 2, "Feature Broken"),
+        Triple("Minor", 3, "Small Glitch")
+    )
+
+    var selectedArea by remember(initialDiagnostic) {
+        mutableStateOf(
+            when {
+                initialDiagnostic.contains("app check", ignoreCase = true) ||
+                    initialDiagnostic.contains("sign", ignoreCase = true) -> "Login / Verification"
+                initialDiagnostic.isNotBlank() -> "AI Chat"
+                else -> "AI Chat"
+            }
+        )
+    }
+    var selectedUrgencyIndex by remember { mutableIntStateOf(if (initialDiagnostic.isNotBlank()) 0 else 1) }
+    var problemDescription by remember(initialDiagnostic) {
+        mutableStateOf(
+            if (initialDiagnostic.isNotBlank()) "I encountered an error while using $selectedArea." else ""
+        )
+    }
+    var diagnosticInput by remember(initialDiagnostic) { mutableStateOf(initialDiagnostic) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                imageVector = Icons.Rounded.BugReport,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error
+            )
+        },
+        title = { Text("Report a Problem to Admin") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Describe the issue below. It goes straight to the Nexora AI Admin inbox for review.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Text("Where did this happen?", style = MaterialTheme.typography.labelLarge)
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    areas.forEach { area ->
+                        FilterChip(
+                            selected = selectedArea == area,
+                            onClick = { selectedArea = area },
+                            label = { Text(area) }
+                        )
+                    }
+                }
+
+                Text("Priority", style = MaterialTheme.typography.labelLarge)
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    urgencies.forEachIndexed { idx, (label, _, hint) ->
+                        FilterChip(
+                            selected = selectedUrgencyIndex == idx,
+                            onClick = { selectedUrgencyIndex = idx },
+                            label = { Text("$label ($hint)") }
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = problemDescription,
+                    onValueChange = { problemDescription = it },
+                    label = { Text("What went wrong?") },
+                    placeholder = { Text("Explain what you tapped and what happened...") },
+                    minLines = 3,
+                    maxLines = 5,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("report_problem_description_input")
+                )
+
+                OutlinedTextField(
+                    value = diagnosticInput,
+                    onValueChange = { diagnosticInput = it },
+                    label = { Text("Error message / details (optional)") },
+                    placeholder = { Text("Paste any error text shown on screen") },
+                    minLines = 2,
+                    maxLines = 4,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("report_problem_diagnostic_input")
+                )
+            }
+        },
+        confirmButton = {
+            val chosen = urgencies[selectedUrgencyIndex]
+            Button(
+                onClick = {
+                    onSubmit(
+                        selectedArea,
+                        chosen.first,
+                        problemDescription,
+                        diagnosticInput,
+                        chosen.second
+                    )
+                },
+                enabled = problemDescription.isNotBlank(),
+                modifier = Modifier.testTag("report_problem_submit_button")
+            ) {
+                Text("Send Report")
             }
         },
         dismissButton = {

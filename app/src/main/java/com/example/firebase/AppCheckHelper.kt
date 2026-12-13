@@ -17,7 +17,10 @@ private const val DEBUG_STORE_PREFIX = "com.google.firebase.appcheck.debug.store
 private const val DEBUG_SECRET_KEY = "com.google.firebase.appcheck.debug.DEBUG_SECRET"
 private const val RECAPTCHA_SITE_KEY_RES = "recaptcha_site_key"
 private const val DUMMY_ERROR_TOKEN = "eyJlcnJvciI6IlVOS05PV05fRVJST1IifQ=="
-private const val TOKEN_FETCH_TIMEOUT_MS = 12_000L
+private const val TOKEN_FETCH_TIMEOUT_MS = 25_000L
+
+@Volatile
+private var lastAttestationRootError: String? = null
 
 class AppCheckAttestationException(
     message: String,
@@ -48,8 +51,7 @@ fun configureAppCheck(context: Context, intent: Intent?) {
             }
 
             FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
-                DebugAppCheckProviderFactory.getInstance(),
-                true
+                DebugAppCheckProviderFactory.getInstance()
             )
             Log.d(TAG, "DebugAppCheckProviderFactory installed.")
         } else {
@@ -62,8 +64,7 @@ fun configureAppCheck(context: Context, intent: Intent?) {
                 val siteKey = context.getString(resId)
                 if (siteKey.isNotBlank()) {
                     FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
-                        RecaptchaAppCheckProviderFactory.getInstance(siteKey),
-                        true
+                        RecaptchaAppCheckProviderFactory.getInstance(siteKey)
                     )
                     Log.d(TAG, "RecaptchaAppCheckProviderFactory installed.")
                 } else {
@@ -78,38 +79,74 @@ fun configureAppCheck(context: Context, intent: Intent?) {
     }
 }
 
-fun prewarmAppCheck() {
-    if (BuildConfig.DEBUG) return
-    try {
-        FirebaseAppCheck.getInstance()
-            .getAppCheckToken(false)
-            .addOnFailureListener { err ->
-                Log.w(TAG, "App Check release warm-up deferred: ${err.message}", err)
-            }
-    } catch (e: Exception) {
-        Log.w(TAG, "App Check warm-up skipped: ${e.message}", e)
+internal fun isRetryBackoffErrorMessage(message: String?): Boolean =
+    message.orEmpty().contains("too many attempts", ignoreCase = true)
+
+internal fun isHttpExchangeRejectionMessage(message: String?): Boolean =
+    message.orEmpty().contains("error returned from api", ignoreCase = true)
+
+internal fun formatAppCheckDiagnosticMessage(
+    primaryError: Throwable,
+    rememberedRootError: String?
+): String {
+    val raw = primaryError.message.orEmpty().trim()
+    val detail = when {
+        isRetryBackoffErrorMessage(raw) && !rememberedRootError.isNullOrBlank() ->
+            " (Cooldown active after: $rememberedRootError)"
+        isRetryBackoffErrorMessage(raw) ->
+            " (Temporary App Check cooldown active — wait a few seconds or restart the app and retry.)"
+        raw.isNotBlank() ->
+            " ($raw)"
+        else -> ""
     }
+    return "App Check verification could not complete$detail. Please check your internet connection, ensure Google Play Services is updated, and tap Report if this continues."
 }
 
 suspend fun ensureValidAppCheckToken(forceRefresh: Boolean = false): Result<String> {
     return try {
         val token = fetchTokenValue(forceRefresh)
+        lastAttestationRootError = null
         Result.success(token)
     } catch (firstErr: Exception) {
-        if (!forceRefresh) {
-            Log.w(TAG, "Initial App Check fetch failed; retrying with forceRefresh=true", firstErr)
+        val firstMessage = firstErr.message.orEmpty().trim()
+        if (firstMessage.isNotBlank() && !isRetryBackoffErrorMessage(firstMessage)) {
+            lastAttestationRootError = firstMessage
+        }
+
+        // NetworkClient enforces RetryManager backoff immediately after HTTP failures (400/403/404).
+        // Calling getAppCheckToken(true) right away would fail with "Too many attempts." and mask firstErr.
+        val shouldRetryLocalOnce = !forceRefresh &&
+            !isRetryBackoffErrorMessage(firstMessage) &&
+            !isHttpExchangeRejectionMessage(firstMessage) &&
+            (firstErr is kotlinx.coroutines.TimeoutCancellationException ||
+                firstMessage.contains("placeholder token", ignoreCase = true))
+
+        if (shouldRetryLocalOnce) {
+            Log.w(TAG, "App Check token attempt timed out or returned placeholder; retrying once after brief pause", firstErr)
+            kotlinx.coroutines.delay(1_200L)
             try {
                 val refreshed = fetchTokenValue(forceRefresh = true)
+                lastAttestationRootError = null
                 return Result.success(refreshed)
             } catch (retryErr: Exception) {
-                Log.e(TAG, "Forced App Check refresh failed", retryErr)
+                val chosenError = if (isRetryBackoffErrorMessage(retryErr.message)) firstErr else retryErr
+                Log.e(TAG, "App Check retry failed", chosenError)
                 return Result.failure(
-                    AppCheckAttestationException(buildDiagnosticMessage(retryErr), retryErr)
+                    AppCheckAttestationException(
+                        formatAppCheckDiagnosticMessage(chosenError, lastAttestationRootError),
+                        chosenError
+                    )
                 )
             }
         }
-        Log.e(TAG, "App Check token refresh failed", firstErr)
-        Result.failure(AppCheckAttestationException(buildDiagnosticMessage(firstErr), firstErr))
+
+        Log.e(TAG, "App Check token fetch failed", firstErr)
+        Result.failure(
+            AppCheckAttestationException(
+                formatAppCheckDiagnosticMessage(firstErr, lastAttestationRootError),
+                firstErr
+            )
+        )
     }
 }
 
@@ -122,10 +159,4 @@ private suspend fun fetchTokenValue(forceRefresh: Boolean): String {
         throw AppCheckAttestationException("Firebase App Check returned an invalid placeholder token.")
     }
     return token
-}
-
-private fun buildDiagnosticMessage(error: Throwable): String {
-    val raw = error.message.orEmpty().trim()
-    val detail = if (raw.isNotBlank()) " ($raw)" else ""
-    return "App Check verification could not complete$detail. Please check your internet connection, ensure Google Play Services is updated, and verify you are on the latest Nexora AI APK build."
 }
